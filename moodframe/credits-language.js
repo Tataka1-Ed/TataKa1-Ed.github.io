@@ -87,7 +87,7 @@
      choice=k;active=k==='auto'?browser():k;
      if(user){
        try{localStorage.setItem(bucket,k)}catch{}
-       try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(null,'',u)}}catch{}
+       try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(history.state,'',u)}}catch{}
      }
      apply();onChange()
    }

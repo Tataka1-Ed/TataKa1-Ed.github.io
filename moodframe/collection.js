@@ -762,7 +762,7 @@ if(window.MF_KEYS){
      choice=k;active=k==='auto'?browser():k;
      if(user){
        try{localStorage.setItem(bucket,k)}catch{}
-       try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(null,'',u)}}catch{}
+       try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(history.state,'',u)}}catch{}
      }
      apply();onChange()
    }
@@ -6763,7 +6763,7 @@ var qrcode = function() {
     return {goal,like,open:!goal&&like===null,max:limits[time%6],
       noHeavy:!!(n&4),noHorror:!!(n&2),noRomance:!!(n&1)};
   }
-  function encode({id,invite,picks,offset,votes,seat}){
+  function encode({id,invite,picks,offset,votes,seat,agreedAt}){
     const live=id!==''||invite!=='';
     check(!live||(token(id)&&token(invite)));
     check(Array.isArray(picks)&&picks.length===2&&picks[0]);
@@ -6776,19 +6776,28 @@ var qrcode = function() {
     check(!waiting||(seat===1&&offset===0&&votes[0]===null&&votes[1]===null));
     const data=prefix+packPick(picks[0])+(waiting?'___':packPick(picks[1]))+
       digits(offset/3+seat*200,2)+digits(filmCode(votes[0]),2)+digits(filmCode(votes[1]),2)+id+invite;
+    // A matched relay can carry its showtime in whole minutes. Older
+    // invitations and turn links still decode with the same layout.
+    if(agreedAt!=null){
+      const minute=Math.floor(agreedAt/60000);
+      check(!live&&votes[0]!==null&&votes[0]===votes[1]&&Number.isSafeInteger(agreedAt)&&minute>0&&minute<64**5);
+      const stamped=data+digits(minute,5);
+      return stamped+checksum(stamped);
+    }
     return data+checksum(data);
   }
   function decode(hash){
-    if(typeof hash!=='string'||(hash.length!==21&&hash.length!==65)||
+    if(typeof hash!=='string'||![21,26,65].includes(hash.length)||
       !hash.startsWith(prefix)||!/^[A-Za-z0-9_-]+$/.test(hash.slice(prefix.length)))return null;
     const body=hash.slice(prefix.length,-3);
     const turn=number(body.slice(6,8)),b=body.slice(3,6);
     const packet={
-      id:body.slice(12,34),invite:body.slice(34),
+      id:hash.length===65?body.slice(12,34):'',invite:body.slice(34),
       picks:[unpackPick(body.slice(0,3)),b==='___'?null:unpackPick(b)],
       offset:turn%200*3,seat:Math.floor(turn/200),
       votes:[filmId(number(body.slice(8,10))),filmId(number(body.slice(10,12)))]
     };
+    if(hash.length===26)packet.agreedAt=number(body.slice(12))*60000;
     // A canonical round trip checks ranges, field combinations and checksum.
     try{return encode(packet)===hash?packet:null}catch{return null}
   }
@@ -6869,7 +6878,7 @@ var qrcode = function() {
  window.MF.installRooms=function(ui){
    const {$,html,icon,cover,heading,show,go,back,showFilm,dialog,panel,notice,sound,goals,preferences,startLocal,makeTicket}=ui;
    let state=null,auth=null,incoming=null,mode='create',draft=null,timer,serial=0,busy=false,issue='',offline=false,remembered=true;
-   let filter='',limit=18,shareURL='',localOnly=false,confirm='',outgoing=false,openingLink=false;
+   let filter='',limit=18,shareURL='',localOnly=false,confirm='',outgoing=false,openingLink=false,exchange=false;
    const button=(k,label,cl='outline',extra='')=>'<button type="button" class="'+cl+'" data-room="'+k+'" '+extra+'>'+label+'</button>';
    const opt=(k,v,label,on,cl='option')=>button(k,label,cl,'data-rv="'+v+'" aria-pressed="'+on+'"');
    const member=i=>i===1?'B':'A';
@@ -6880,24 +6889,25 @@ var qrcode = function() {
    const page=(title,body,wide=false,eyebrow='CINEMA FOR TWO')=>show('room',heading(title,eyebrow)+body,wide);
    const currentPick=()=>state?state.seat:incoming?1:0;
    const err=code=>({
+     seat:t('这是个人座位链接。请用加入时的浏览器打开，或让发起人用「复制链接」或二维码邀请你。','This is a personal seat link. Return in your original browser or ask the host for the invitation link or QR code.'),
      missing:t('房间已结束或已过两小时，请重新邀请。','This room has ended or expired. Create a new invitation.'),
      full:t('两个座位都有人了。请用加入时的浏览器打开，或另开一场。','Both seats are taken. Return in the browser you joined with or start a new room.'),
      forbidden:t('这个链接已失效，请重新邀请。','This invitation is no longer valid.'),
      invalid:t('链接不完整，请重新复制整条邀请链接。','This link is incomplete. Ask for the full invitation link.'),
      stale:t('对方刚修改了选择，已刷新候选。请重新投票。','The choices changed. We refreshed the picks. Please vote again.'),
-     busy:t('房间暂时繁忙，稍后重试或用链接接力。','Rooms are busy. Retry or pass a link back.'),
-     network:t('暂时连不上房间。可以重试，或用链接接力。','Can’t reach the room. Retry or pass a link back.'),
+     busy:t('房间暂时繁忙。可手动回传选择，或稍后重试。','Rooms are busy. Try link exchange or retry later.'),
+     network:t('连不上房间。用「手动回传」互发选片链接，偏好会保留。','Can’t connect. Keep your picks and send links back and forth instead.'),
      unsent:t('操作未确认，正在重新同步。请检查你的选择。','Could not confirm the change. Check your selection after reconnecting.')
    })[code]||'';
    const errorLine=()=>issue?'<div role="alert" class="room-error">'+err(issue)+'</div>':'';
    function clear(){
-     serial++;clearTimeout(timer);state=null;incoming=null;auth=null;busy=false;issue='';confirm='';offline=false;localOnly=false;remembered=true;outgoing=false;shareURL='';mode='create';
+     serial++;clearTimeout(timer);state=null;incoming=null;auth=null;busy=false;issue='';confirm='';offline=false;localOnly=false;remembered=true;outgoing=false;shareURL='';mode='create';exchange=false;
      const p=preferences();
      draft={...empty(),goal:p.goal||'',max:+p.max||0,noRomance:!!p.noRomance,noHeavy:!!p.noHeavy};
    }
-   function setAddress(hash){
+   function setAddress(hash,entry=null){
      if(location.protocol==='file:')return;
-     try{history.replaceState(null,'',location.pathname+location.search+hash)}catch{}
+     try{history.replaceState(entry,'',location.pathname+location.search+hash)}catch{}
    }
    function render(){
      clearTimeout(timer);shareURL='';
@@ -6917,14 +6927,17 @@ var qrcode = function() {
    }
    function setup(){
      const seat=currentPick(),edit=mode==='edit',join=mode==='join',p=draft;
+     const manualStart=!join&&!edit&&(exchange||location.protocol==='file:');
+     const fallback=!edit&&!busy&&(issue==='network'||issue==='busy');
      const film=p.like===null?null:films[p.like];
      const title=edit?t('修改我的偏好','Edit my picks'):join?t('有人邀你一起看电影','Join a movie night'):t('今晚，一起看什么？','A film for two');
      const intro=edit?t('保存后两人重新选片，已有投票会清空。','Saving changes restarts voting for both seats.'):
        join?(incoming.id?t('选好偏好再加入。每人一票，投给同一部就能出票。','Set your preferences, then join. Vote for the same film to get a ticket for two.'):t('这是一场链接接力。选好电影后，把结果链接发回去。','This is a link exchange. Send your pick back after voting.')):
-       t('选好偏好，分享链接或二维码。对方加入后，两边自动同步。','Share a link or QR code. Picks sync when your partner joins.');
+       manualStart?t('手动回传 · 先发邀请，收到对方的新链接后再投票。','Link exchange · Send an invitation, then open the reply to vote.'):
+       t('分享邀请链接或二维码。对方加入后，两边自动同步。','Share a link or QR code. Picks sync when your partner joins.');
      const other=join?incoming.picks[0]:edit?state.picks[1-seat]:null;
-     const label=busy?t('连接中…','Connecting…'):edit?t('保存并重新匹配','Update picks'):join?t('加入并匹配','Join & find films'):t('生成邀请','Create invite');
-     const privacy=edit?'':(!join||incoming.id)?t('仅共享本次偏好和投票。房间 2 小时后失效，链接含发起人的选片偏好。','Only these choices and votes are shared. Rooms expire after 2 hours. Links include the host’s preferences.'):t('链接含两人的偏好和投票，只发给同行的人。','Links contain both picks and votes. Share only with your partner.');
+     const label=busy?t('连接中…','Connecting…'):fallback?t('重试','Retry'):edit?t('保存并重新匹配','Update picks'):join?t('加入并匹配','Join & find films'):t('生成邀请','Create invite');
+     const privacy=edit?'':!manualStart&&(!join||incoming.id)?t('仅共享本次偏好和投票。房间 2 小时后失效，链接含发起人的选片偏好。','Only these choices and votes are shared. Rooms expire after 2 hours. Links include the host’s preferences.'):t('链接含两人的偏好和投票，只发给同行的人。','Links contain both picks and votes. Share only with your partner.');
      const entry=!join&&!edit;
      page(title,(entry?tab(true):'')+info(intro,'lead')+
        (other?'<div class="room-other"><b>'+member(1-seat)+'</b>'+html(describe(other))+'</div>':'')+
@@ -6934,10 +6947,11 @@ var qrcode = function() {
        '<section class="room-conditions"><h3>'+t('最长能看多久？','How much time do I have?')+'</h3><div class="durations">'+limits.map(k=>opt('time',k,k?I.mins(k):W('不限'),p.max===k)).join('')+'</div>'+
        '<div class="room-exclude">'+Object.entries(avoid).map(([k,label])=>opt('avoid',k,icon('check')+W(label),p[k],'choice')).join('')+'</div>'+
        info(t('片长按更短的算，任何一人想避开的都不推荐。','We use the shorter time limit and respect both sets of exclusions.'))+'</section></div>'+
-       (privacy?info(privacy,'room-privacy'):'')+errorLine()+
-       '<div class="room-actions room-go">'+(edit?button('cancelEdit',W('取消'),'plain'):!ready(p)||(!incoming?.id&&join)?'':button('relay',t('手动回传','Link exchange'),'plain',busy||!ready(p)?'disabled':''))+
+       (privacy?info(privacy,'room-privacy'):'')+
+       '<div class="room-actions room-go">'+errorLine()+
+       (edit?button('cancelEdit',W('取消'),'plain'):manualStart?(location.protocol==='file:'?'':button('live',t('换成实时同步','Use live sync'),'plain')):!ready(p)||(!incoming?.id&&join)?'':button('relay',t('手动回传','Link exchange'),fallback?'primary':'plain',busy||!ready(p)?'disabled':''))+
        (ready(p)?'':'<span>'+t('先选心情或「都可以」','Pick a mood or “No preference”')+'</span>')+
-       button('submit',icon('pair')+label,'primary',ready(p)&&!busy?'':'disabled')+'</div>',true);
+       button('submit',fallback?label:icon('pair')+label,fallback?'outline':'primary',ready(p)&&!busy?'':'disabled')+'</div>',true);
      if(busy)panel.querySelectorAll('[data-room]').forEach(b=>b.disabled=true);
    }
    function seed(){
@@ -6997,10 +7011,12 @@ var qrcode = function() {
      const {list,items,shared,valid}=result(state);
      if(!valid){issue='invalid';mode='failure';render();return}
      const {seat,votes,picks,offset}=state,me=votes[seat],other=votes[1-seat],win=agreed(state);
-     const hint=win?t('你们都选了《'+films[me].title+'》','You both picked '+films[me].en):
+     let hint=win?t('你们都选了《'+films[me].title+'》','You both picked '+films[me].en):
       me==null?(other==null?t('点海报看详情，一人一票。','One vote each. Tap a poster for details.'):t('对方投了《'+films[other].title+'》，轮到你了。','Your partner picked '+films[other].en+'. Your turn.')):
       other==null?t('你选了《'+films[me].title+'》，等待对方投票。','You chose '+films[me].en+'. Waiting for your partner.'):
       t('你们选了不同的电影。可以改投，或再换一组。','Different picks. Change your vote or try another group.');
+     const pass=localOnly&&outgoing&&me!==null;
+     if(pass&&!win)hint=other===null?t('已投票，把新链接发给对方。','Vote saved. Send the updated link.'):t('意见不同，改投或发回选择。','Different picks. Change your vote or send it back.');
      const conditions=tags(shared);
      const summary='<div class="room-duo">'+picks.map((p,i)=>'<div class="room-other"><b>'+member(i)+'</b><span><strong>'+(seat===i?t('我','You'):t('对方','Partner'))+'</strong>'+html(describe(p))+'</span></div>').join('')+'</div>';
      const caption=items.length?(picks.some(p=>p.open)?t('共同候选','Shared picks'):items[0].tier===2?t('双方都匹配','Both match'):t('有些偏好需要折中','Closest matches'))+' · '+I.count(list.length):'';
@@ -7013,11 +7029,13 @@ var qrcode = function() {
             '<div class="room-vote-row">'+opt('vote',f.id,icon('check')+(mine?t('已投 · 可撤回','My vote · Undo'):t('投这部','Vote for this')),mine,'vote')+
             (theirs?'<span>'+t('对方已投','Partner’s pick')+'</span>':'')+'</div></article>'
        }).join('')+'</div>';
-       const control=win?button('ticket',icon('ticket')+W('生成双人票'),'primary'):
-         list.length>3?button('next',icon('swap')+(offset+3<list.length?t('换一组','Next picks'):t('回到首组','First picks'))):'';
-       body+='<div class="room-decision" role="status"><span>'+html(hint)+'</span>'+control+'</div>';
+       const next=!win&&list.length>3?button('next',icon('swap')+(offset+3<list.length?t('换一组','Next picks'):t('回到首组','First picks'))):'';
+       const backLink=pass?button('sendBack',win?t('发回结果','Send match'):t('发回选择','Send pick'),win?'outline':'primary'):'';
+       const control=win?backLink+button('ticket',icon('ticket')+W('生成双人票'),'primary'):backLink||next;
+       body+='<div class="room-decision'+(pass&&win?' room-final':'')+'" role="status"><span>'+html(hint)+'</span>'+control+'</div>';
+       if(pass&&next)body+='<div class="room-alt">'+next+'</div>';
      }
-     if(localOnly&&(outgoing||!win))body+=sharing({id:'',invite:'',seat:1-seat,picks,votes,offset},win?t('把最终结果发给对方','Send your match'):t('发回你的选择','Send your picks back'));
+     if(localOnly)body+=sharing({id:'',invite:'',seat:1-seat,picks,votes,offset,agreedAt:state.agreedAt},win?t('把最终结果发给对方','Send your match'):t('发回你的选择','Send your picks back'));
      page(win?t('今晚就看这部','It’s a match'):t('一起选一部','Choose together'),body+errorLine()+controls(),true,'CINEMA FOR TWO  /  '+member(seat));
      connection();
    }
@@ -7033,6 +7051,12 @@ var qrcode = function() {
    function applyState(next,keep=false){
      const old=state;
      state=next;confirm='';issue='';offline=false;mode='board';
+     // The URL is always safe to send to the other seat. Keep the sender's
+     // role only in this tab's navigation entry so refresh restores their vote.
+     if(localOnly&&outgoing){
+       const hash=roomLink.encode({...state,id:'',invite:'',seat:1-state.seat});
+       setAddress(hash,{mfSender:hash});
+     }
      if(old&&!agreed(old)&&agreed(state))sound.cue('print');
      if(visible())redraw(keep&&!!old?.picks[1]&&old.round===state.round);
    }
@@ -7051,10 +7075,10 @@ var qrcode = function() {
      try{
        const data=await send({op,id:auth.id,key:auth.key,...props});
        if(id!==serial)return;
-       busy=false;offline=false;
+       const reconnected=offline;busy=false;offline=false;
        if(data.ended){forget(auth.id);clear();setAddress('');if(visible()){dialog.close();notice(t('房间已结束','Room ended'))}return}
        if(['create','join','read'].includes(op)&&(!state||op!=='read'))remembered=remember(auth,data.expires);
-       if(poll&&data.rev===state?.rev&&!issue){connection();schedule();return}
+       if(poll&&!reconnected&&data.rev===state?.rev&&!issue){connection();schedule();return}
        if(visible()||op==='create'||op==='join')applyState(data,op==='vote'||op==='read');
        if(['create','join'].includes(op)&&visible())setAddress('#room='+auth.id);
      }catch(e){
@@ -7081,8 +7105,8 @@ var qrcode = function() {
    }
    function manual(data){
      serial++;busy=false;localOnly=true;auth=null;
-     setAddress('');
-     applyState({...data,rev:0,round:0,agreedAt:agreed(data)?Date.now():null},false);
+     outgoing=true;
+     applyState({...data,id:'',invite:'',rev:0,round:0,agreedAt:agreed(data)?data.agreedAt||Date.now():null},false);
    }
    function submit(relay=false){
      if(!ready(draft)||busy)return;
@@ -7095,8 +7119,7 @@ var qrcode = function() {
        return
      }
      const join=mode==='join';
-     if(relay||location.protocol==='file:'||join&&!incoming.id){
-       outgoing=join;
+     if(relay||exchange||location.protocol==='file:'||join&&!incoming.id){
        manual({seat:join?1:0,picks:join?[incoming.picks[0],pick]:[pick,null],offset:0,votes:[null,null]});
        return
      }
@@ -7116,13 +7139,19 @@ var qrcode = function() {
    }
    function openLink(){
      const hash=location.hash;
-     if(!/^#(room|duo)=/.test(hash))return;
+     const shortcut=hash==='#together'||hash==='#exchange';
+     if(!shortcut&&!/^#(room|duo)=/.test(hash))return;
      if(dialog.open){openingLink=true;dialog.addEventListener('close',()=>{openingLink=false;openLink()},{once:true});dialog.close();return}
+     if(shortcut){
+       setAddress('');
+       if(hash==='#together'){if(localOnly)clear();open();return}
+       clear();exchange=true;go(render,true);return
+     }
      clear();
      if(hash.startsWith('#room=')){
        const a=saved(hash.slice(6));
        if(a)resume(a);
-       else{mode='failure';issue='missing';go(render,true)}
+       else{mode='failure';issue='seat';go(render,true)}
        return
      }
      incoming=roomLink.decode(hash);
@@ -7131,7 +7160,10 @@ var qrcode = function() {
        const a=saved(incoming.id);
        if(a){setAddress('#room='+a.id);resume(a);return}
      }
-     if(incoming.picks[1]){
+     if(!incoming.id&&history.state?.mfSender===hash){
+       incoming.seat=1-incoming.seat;outgoing=true;
+     }
+     if(incoming.picks[1]||outgoing){
        localOnly=true;state=incoming;mode='board';
      }else mode='join';
      go(render,true);
@@ -7176,6 +7208,7 @@ var qrcode = function() {
      if(!visible())return;
      if(k==='retry'){sync('read');return}
      if(mode!=='board'){
+       if(k==='live'){exchange=false;redraw();return}
        if(k==='seed'){filter='';limit=18;go(seed);return}
        if(k==='mood'){draft.goal=draft.goal===v?'':v;draft.open=false}
        if(k==='any'){draft.open=!draft.open;draft.goal='';draft.like=null}
@@ -7188,8 +7221,8 @@ var qrcode = function() {
        Array.from(panel.querySelectorAll('[data-room]')).find(n=>n.dataset.room===k&&n.dataset.rv===v)?.focus({preventScroll:true});
        return;
      }
-     if(k==='copy'||k==='share'){share(k==='share');return}
-     if(k==='toRelay'){manual({...state});return}
+     if(k==='copy'||k==='share'||k==='sendBack'){share(k!=='copy');return}
+     if(k==='toRelay'&&offline){manual({...state});return}
      if(k==='view'){
        const film=result(state).items.find(f=>f.id===+v);
        if(film)go(()=>showFilm(film,'',0,0,false,{room:state.picks}));
