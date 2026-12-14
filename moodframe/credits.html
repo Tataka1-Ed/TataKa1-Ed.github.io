@@ -7,6 +7,8 @@
 <title>幕间 Moodframe · 片目与素材来源</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="style.css">
+
+<script defer src="credits-language.js"></script>
 <style>
 #sourcebook{max-width:920px;margin:auto;padding:clamp(20px,5vw,64px) clamp(18px,5vw,46px) 64px}
 #sourcebook h1{font:600 clamp(2rem,5vw,3.2rem)/1.28 var(--song);margin:12px 0 20px}
@@ -18,7 +20,6 @@
 #sourcebook .kicker::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--orange);margin-right:10px}
 #sourcebook .index{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--base);border-block:1px solid var(--stroke);margin:32px 0 0;font-size:.95rem}
 #sourcebook .index a{padding:14px 0;color:var(--paper);white-space:nowrap}
-#sourcebook .index a:last-child{color:#ffab8e}
 #sourcebook section,#sourcebook li{scroll-margin-top:68px}
 #sourcebook section{padding-top:34px}
 #sourcebook h2 span{font:14px var(--mono);color:var(--ash);margin-left:14px;letter-spacing:0}
@@ -36,15 +37,28 @@
  #sourcebook .ref{justify-content:flex-start}
  #sourcebook li small{font-size:.8rem;white-space:nowrap}
 }
+html:lang(zh) #sourcebook p[lang="en"],html:lang(en) #sourcebook p[lang="zh"]{display:none}
+#sourcebook .index a:last-of-type{color:#ffab8e}
+#sourcebook .index button{border:1px solid #ffab8e80;color:#ffdfcd;border-radius:20px;min-height:36px;padding:4px 12px;white-space:nowrap;font-size:.86rem}
+#sourcebook .index button:hover{background:#ffab8e22}
+#sourcebook li strong{overflow-wrap:anywhere}
+@media(max-width:620px){
+ #sourcebook .index{display:grid;grid-template-columns:repeat(3,1fr);padding:6px 0;gap:0 4px}
+ #sourcebook .index a{padding:8px 0;text-align:center}
+ #sourcebook .index button{justify-self:center;padding-inline:15px}
+ #sourcebook section,#sourcebook li{scroll-margin-top:104px}
+}
 </style>
 </head>
 <body id="top"><main id="sourcebook">
 <a href="index.html#archive">返回幕间片库</a>
 <div class="kicker" lang="en">MOODFRAME / CREDITS</div>
 <h1>片目与素材来源</h1>
-<p>片库收录 600 部电影，按地区分组，组内按上映年份排列。其中 18 部沿用幕间原片库资料，其余影片列出参考链接。不同放映版本的片长可能略有差异。推荐语、观影提示与标签来自编辑判断。</p>
-<p>海报版权归各片方及美术权利人所有。低分辨率缩略图仅用于课程演示、影片识别与评论。海报链接指向图像档案或影片介绍页。点击预告可打开视频原页，「香港片源」会按片名在 JustWatch 查询。</p>
-<div class="index" role="navigation" aria-label="来源索引"><a href="#chinese">华语</a><a href="#japan-korea">日韩</a><a href="#south">亚洲其他地区</a><a href="#west">其他地区</a><a href="#art">视听素材</a></div>
+<p lang="zh" data-literal>片库收录 600 部电影，按地区分组，组内按上映年份排列。其中 18 部沿用幕间原片库资料，其余影片列出参考链接。不同放映版本的片长可能略有差异。推荐语、观影提示与标签来自编辑判断。</p>
+<p lang="en">The catalogue groups 600 films by region and lists the newest releases first. Eighteen entries come from the original Moodframe collection. The others include links to reference material. Runtimes vary by cut. Recommendations, viewing notes and tags reflect editorial judgment.</p>
+<p lang="zh" data-literal>海报版权归各片方及美术权利人所有。低分辨率缩略图仅用于课程演示、影片识别与评论。海报链接指向图像档案或影片介绍页。点击预告可打开视频原页，「香港片源」会按片名在 JustWatch 查询。</p>
+<p lang="en">Studios and artists retain the rights to their posters. We use low-resolution thumbnails for coursework, identification and commentary. Poster links open image archives or film pages. Trailer links open the original videos. “HK options” searches JustWatch by title for Hong Kong.</p>
+<div class="index" role="navigation" aria-label="来源索引"><a href="#chinese">华语</a><a href="#japan-korea">日韩</a><a href="#south">亚洲其他地区</a><a href="#west">其他地区</a><a href="#art">视听素材</a><button type="button" data-switch>EN</button></div>
 <section id="chinese"><h2>华语电影<span>154 部</span></h2>
 <ul>
 <li id="film-37"><div><strong>哪吒之魔童闹海</strong><small>2025 · 内地 · 144 分钟</small></div><div class="ref"><a href="https://en.wikipedia.org/wiki/Ne_Zha_2" target="_blank" rel="noopener noreferrer" aria-label="哪吒之魔童闹海 · 影片资料 · Wikipedia" title="Wikipedia">Wikipedia</a><a href="https://en.wikipedia.org/wiki/File:Ne_Zha_2_poster.jpg" target="_blank" rel="noopener noreferrer" aria-label="哪吒之魔童闹海 · 海报来源 · Wikipedia 海报档案" title="Wikipedia 海报档案">海报</a><a href="https://www.youtube.com/watch?v=ETlOSBR92Fs" target="_blank" rel="noopener noreferrer" title="预告片 · A24" aria-label="哪吒之魔童闹海 · 预告片 · A24">预告片</a><a href="https://www.justwatch.com/hk/search?q=Ne%20Zha%202" target="_blank" rel="noopener noreferrer" title="JustWatch 香港 · 暂未核实" aria-label="哪吒之魔童闹海 · JustWatch 香港 · 暂未核实">香港片源</a></div></li>
@@ -658,12 +672,18 @@
 <li id="film-586"><div><strong>寻子遇仙记</strong><small>1921 · 美国 · 68 分钟</small></div><div class="ref"><a href="https://en.wikipedia.org/wiki/The_Kid_(1921_film)" target="_blank" rel="noopener noreferrer" aria-label="寻子遇仙记 · 影片资料 · Wikipedia" title="影片资料 · Wikipedia">Wikipedia</a><a href="https://en.wikipedia.org/wiki/File:The_Kid_%281921%29_poster.jpg" target="_blank" rel="noopener noreferrer" aria-label="寻子遇仙记 · 海报来源" title="海报来源">海报</a><a href="https://www.youtube.com/watch?v=O5WXokyub-4" target="_blank" rel="noopener noreferrer" aria-label="寻子遇仙记 · 预告片 · Piece of Magic Entertainment" title="预告片 · Piece of Magic Entertainment">预告片</a><a href="https://www.justwatch.com/hk/search?q=The%20Kid%201921" target="_blank" rel="noopener noreferrer" aria-label="寻子遇仙记 · JustWatch 香港 · 暂未核实" title="JustWatch 香港 · 暂未核实">香港片源</a></div></li>
 </ul></section>
 <section id="art"><h2>预告与观影平台</h2>
-<p>599 部电影的预告或先看片段来自 YouTube，《麦兜故事》的预告来自麦兜官网。发布方指上传频道或来源网站，视频版权归原权利人所有。点击预告后才会连接视频平台，部分地区可能无法播放。</p>
-<p>2026 年 12 月 14 日参考 <a href="https://www.justwatch.com/hk" target="_blank" rel="noopener noreferrer">JustWatch 香港</a> 整理了 231 部电影在 7 个平台的 339 条片源记录。片库中的平台筛选只覆盖这批记录。选择中国大陆后，可在腾讯视频、爱奇艺和优酷搜索片名或预告。搜索入口不代表已上架。请核对年份，上架情况、价格和会员要求以平台为准。</p></section>
+<p lang="zh" data-literal>599 部电影的预告或先看片段来自 YouTube，《麦兜故事》的预告来自麦兜官网。发布方指上传频道或来源网站，视频版权归原权利人所有。点击预告后才会连接视频平台，部分地区可能无法播放。</p>
+<p lang="en">YouTube hosts previews for 599 films. The official McDull website hosts the trailer for <em>My Life as McDull</em>. Publisher names identify the channel or source. Video rights remain with the rights holders. The app connects to a video service only when you request a preview. Playback varies by region.</p>
+<p lang="zh" data-literal>2026 年 12 月 14 日参考 <a href="https://www.justwatch.com/hk" target="_blank" rel="noopener noreferrer">JustWatch 香港</a> 整理了 231 部电影在 7 个平台的 339 条片源记录。片库中的平台筛选只覆盖这批记录。选择中国大陆后，可在腾讯视频、爱奇艺和优酷搜索片名或预告。搜索入口不代表已上架。请核对年份，上架情况、价格和会员要求以平台为准。</p>
+<p lang="en">On 14 December 2026 we used <a href="https://www.justwatch.com/hk" target="_blank" rel="noopener noreferrer">JustWatch Hong Kong</a> to record 339 listings for 231 films across seven services. The provider filter covers these listings. In Mainland China, you can search Tencent Video, iQIYI and Youku by title or trailer. Check the year, availability, price and subscription terms on each platform.</p></section>
 <section><h2>放映室与专题封面</h2>
-<p>「雨夜的士」「夏日列车」「落日海岸」三幅放映室场景，以及「银幕里的香港」「把日子过慢一点」「谜底在最后」三张专题封面，均由 ImageGen 生成。观影报告沿用这些插图。</p>
-<p>浏览器在本地合成环境音。标题采用 <a href="https://fonts.google.com/specimen/Noto+Serif+SC" target="_blank" rel="noopener noreferrer">Noto Serif SC</a>，附 <a href="OFL.txt">SIL 开源字体许可</a>。</p></section>
-<section><h2>观影报告</h2><p>浏览器在本地合并「想看」和「看过」，同一部电影只计一次。只有本次统计中标记为「看过」的影片会计入已看片长。手选的电影只用于本次报告，不会改动你的片单。推荐依据影片标签和导演信息生成。</p></section>
-<section><h2>选片模型</h2><p>基础对话使用自编中文语料训练的本地分类器。双人推荐根据两人的偏好和片库标签计算。你还可以在对话中开启 <a href="https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC" target="_blank" rel="noopener noreferrer">Qwen 2.5 0.5B</a>，通过 <a href="https://webllm.mlc.ai/" target="_blank" rel="noopener noreferrer">WebLLM</a> 在设备上生成推荐理由。附 <a href="web-llm-LICENSE.txt">WebLLM 许可</a>。</p></section>
+<p lang="zh" data-literal>「雨夜的士」「夏日列车」「落日海岸」三幅放映室场景，以及「银幕里的香港」「把日子过慢一点」「谜底在最后」三张专题封面，均由 ImageGen 生成。观影报告沿用这些插图。</p>
+<p lang="en">ImageGen created three cinema scenes (Midnight Taxi, Summer Rail and Last Light) and three collection covers (Hong Kong on film, Slow living and Keep guessing). Your taste report also uses these illustrations.</p>
+<p lang="zh" data-literal>浏览器在本地合成环境音。标题采用 <a href="https://fonts.google.com/specimen/Noto+Serif+SC" target="_blank" rel="noopener noreferrer">Noto Serif SC</a>，附 <a href="OFL.txt">SIL 开源字体许可</a>。</p>
+<p lang="en">Your browser synthesises the ambient sound. Chinese headings use <a href="https://fonts.google.com/specimen/Noto+Serif+SC" target="_blank" rel="noopener noreferrer">Noto Serif SC</a> under the <a href="OFL.txt">SIL Open Font License</a>.</p></section>
+<section><h2>观影报告</h2><p lang="zh" data-literal>浏览器在本地合并「想看」和「看过」，同一部电影只计一次。只有本次统计中标记为「看过」的影片会计入已看片长。手选的电影只用于本次报告，不会改动你的片单。推荐依据影片标签和导演信息生成。</p>
+<p lang="en">Your browser combines saved and watched films, counting each film once. Only films marked as watched in the current sample contribute to viewing time. Handpicked films apply to this report alone and leave your list unchanged. Recommendations use shared themes and directors.</p></section>
+<section><h2>选片模型</h2><p lang="zh" data-literal>基础对话使用自编中英文语料训练的本地分类器。双人推荐根据两人的偏好和片库标签计算。你还可以在对话中开启 <a href="https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC" target="_blank" rel="noopener noreferrer">Qwen 2.5 0.5B</a>，通过 <a href="https://webllm.mlc.ai/" target="_blank" rel="noopener noreferrer">WebLLM</a> 在设备上生成推荐理由。附 <a href="web-llm-LICENSE.txt">WebLLM 许可</a>。</p>
+<p lang="en">The chat uses an on-device classifier trained on original Chinese and English examples, along with keyword matching. Picks for two reflect both viewers’ preferences and film tags. You can enable <a href="https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC" target="_blank" rel="noopener noreferrer">Qwen 2.5 0.5B</a> in chat to generate recommendations on your device through <a href="https://webllm.mlc.ai/" target="_blank" rel="noopener noreferrer">WebLLM</a>. See the <a href="web-llm-LICENSE.txt">WebLLM licence</a>.</p></section>
 <p class="fine"><a href="#top">回到顶部</a>　 · 　<a href="index.html#archive">返回片库</a></p>
 </main></body></html>

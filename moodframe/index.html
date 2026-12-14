@@ -28,12 +28,16 @@
  <header class="topline">
   <a class="brand" href="#projector" aria-label="幕间主页"><img src="mark.svg" alt="">幕间<span>Moodframe</span></a>
   <nav aria-label="主要功能">
-   <button class="navitem current" id="home">对话选片</button>
-   <button class="navitem" id="pair">双人选片</button>
+   <button class="navitem" id="home">对话选片</button>
+   <button class="navitem" id="pair"><span data-icon="pair"></span>双人选片</button>
    <button class="navitem" id="similar">以片找片</button>
    <button class="navitem" id="saved">我的片单<span id="savedNum"></span></button>
   </nav>
   <div class="tools">
+   <div data-languages role="group" aria-label="语言">
+    <button data-lang="auto" type="button" aria-label="跟随浏览器语言"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button>
+    <button data-lang="zh" type="button" lang="zh-CN" aria-label="中文">中</button><button data-lang="en" type="button" lang="en" aria-label="English">EN</button>
+   </div>
    <button id="sound" aria-label="开启环境音" title="开启环境音" aria-pressed="false"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="soundtext">环境音</span></button>
    <span class="rule"></span>
    <button id="motion" aria-label="暂停动效" title="暂停动效"><span data-icon="pause"></span></button>
@@ -111,12 +115,12 @@
  <div id="libraryEnd"></div>
  <button hidden id="toFilters" data-action="toShelf" aria-label="回到片库筛选" title="回到片库筛选"><span data-icon="tune"></span>筛选</button>
  <footer>
-  <div class="credits"><span>幕间 Moodframe</span><button data-action="about">片库与推荐说明</button></div><a href="#projector">回到放映室</a>
+  <div class="credits"><span>幕间 Moodframe</span><button type="button" data-switch>EN</button><button data-action="about">片库与推荐说明</button></div><a href="#projector">回到放映室</a>
  </footer>
 </section>
 </main>
 <dialog id="modal" aria-labelledby="panel-title">
- <div class="close-rail"><button class="close iconbtn" aria-label="关闭" data-action="close"><span data-icon="x"></span></button></div>
+ <div class="close-rail"><button type="button" data-switch>EN</button><button class="close iconbtn" aria-label="关闭" data-action="close"><span data-icon="x"></span></button></div>
  <div id="panel"></div>
 </dialog>
 <div role="status" id="notice" popover="manual"></div>
