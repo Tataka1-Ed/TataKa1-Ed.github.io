@@ -1211,6 +1211,10 @@ dialog:has(#panel[data-page=room]){scroll-padding:68px 0 90px}
  .room-decision>span{font-size:.86rem;flex:1 1 126px}
  #panel[data-page=room] .room-conditions h3{font-size:1.05rem}
 }
+.room-joining{flex-basis:100%;color:#ffd0af}
+.room-status{min-height:24px}
+.room-status:not(.disconnected) i{animation:roomPulse 2.6s ease-out infinite}
+@keyframes roomPulse{0%,100%{box-shadow:0 0 0 3px #91e0bc25}55%{box-shadow:0 0 0 7px #91e0bc08}}
 /* Keep recovery and turn actions visible even on short phone screens. */
 .room-go .room-error{flex-basis:100%;font-size:.88rem;line-height:1.35;margin:0 0 3px}
 .room-go [data-room=relay].primary{margin:0 auto 0 0}
@@ -1225,4 +1229,102 @@ dialog:has(#panel[data-page=room]){scroll-padding:68px 0 90px}
  #panel[data-page=room] .room-final button{padding-inline:8px;font-size:.8rem}
  #panel[data-page=room] .room-final svg{display:none}
  .room-go .room-error{font-size:.82rem}
+}
+/* Winner, kept together even on a short phone. */
+#panel[data-page=room][aria-busy=true] .room-decision{border-color:#ebae7e8c;cursor:progress}
+#panel[data-page=room][aria-busy=true] :is(.vote,.room-decision button){opacity:.62;cursor:progress}
+.room-adjust,.feature-options,.room-art,.feature-duet{display:flex;align-items:center}
+.room-adjust,.feature-options{gap:14px;flex-wrap:wrap}
+.room-feature{position:relative;isolation:isolate;overflow:hidden;border:1px solid #f4d19050;background:radial-gradient(ellipse at 25% 0%,#9868444d,transparent 72%),linear-gradient(137deg,#282c22,#141b17);border-radius:14px;padding:28px 22px 16px;margin:17px 0 7px;animation:arrive .55s ease both}
+.room-feature:before{content:"";position:absolute;inset:8px 12px auto;height:4px;background:repeating-linear-gradient(90deg,#fbdbae5e 0 8px,transparent 8px 15px)}
+.room-art{gap:22px}
+.feature-cover{flex:0 0 27%;min-width:78px;aspect-ratio:2/3;display:block;overflow:hidden;box-shadow:0 10px 24px #0006;border-radius:4px;transform:rotate(-2deg)}
+.feature-cover img{width:100%;height:100%;object-fit:cover}
+.feature-duet{margin-bottom:9px;color:#ffd8b3;font-size:.89rem}
+.feature-duet span{display:grid;place-items:center;width:27px;height:27px;background:#f3ae85;border:2px solid #263129;border-radius:50%;font:600 .79rem var(--mono);color:#1d251b}
+.feature-duet span+span{margin:0 7px 0 -5px;background:#a7ddc8}
+.feature-copy h3{font:600 clamp(1.4rem,3.3vw,2rem)/1.16 var(--song);margin-bottom:10px;overflow-wrap:anywhere}
+.feature-copy small{font-size:.9rem;color:#e9e0d1}
+.room-feature p{font-size:1rem;color:#e1dfd3;line-height:1.5;margin:16px 0 9px}
+.feature-options{border-top:1px dashed #f9dec948;gap:18px}
+.feature-options button{min-height:40px;color:#ffc5a0;font-size:.92rem}
+.feature-options .where{margin-left:auto}
+.room-final .plain{font-size:.9rem;min-height:40px}
+.room-final .primary{margin-left:auto}
+#panel[data-page=room] .room-qr{flex-basis:207px}
+#panel[data-page=room] .room-actions button{min-height:42px}
+#panel[data-page=room] .room-actions .plain{color:#cdd2c8}
+#panel[data-page=room] .room-actions .primary:disabled{opacity:1;background:#33413e}
+#panel[data-page=room] .room-conditions .durations{display:grid;grid-template-columns:repeat(3,1fr)}
+#panel[data-page=room] .room-conditions .durations button{font-size:.9rem;min-height:39px}
+@media(max-width:535px){
+ #panel[data-page=room] .room-qr{width:min(100%,clamp(190px,27svh,238px));flex-basis:auto}
+ .room-feature{padding:24px 14px 6px;margin-top:14px}
+ .room-art{gap:15px}
+ .feature-copy h3{font-size:1.38rem;margin-bottom:5px}
+ .feature-copy small{line-height:1.25;display:block;font-size:.83rem}
+ .room-feature p{font-size:.93rem;margin-top:13px}
+ .room-final .plain{font-size:.83rem}
+ .room-final{gap:8px}
+ #panel[data-page=room] .room-conditions .durations button{min-height:36px;font-size:.85rem}
+ .room-feature .feature-options .where{padding-inline:0}
+}
+@media(max-width:356px){
+ .room-final .plain{font-size:.8rem}
+ .room-art{gap:11px}
+ .feature-copy h3{font-size:1.18rem}
+ #panel[data-page=room] .room-go button.primary{font-size:.82rem;padding-inline:9px;gap:5px}
+ #panel[data-page=room] .room-go .primary svg{display:none}
+ #panel[data-page=room] .room-go button.plain{font-size:.8rem}
+ .room-go{gap:8px}
+}
+
+/* Film projection and sound desk */
+#weather{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.still #weather{display:none}
+#projector[data-scene=train] .spill{background:radial-gradient(ellipse 50% 63% at 78% 0,#ffd78751,transparent),linear-gradient(113deg,transparent 53%,#ffdfa71a 65%,transparent 71%)}
+#projector[data-scene=coast] .spill{background:radial-gradient(ellipse 32% 52% at 98% 43%,#ff9b5d61,transparent)}
+#projector:not([data-scene=night]) #grain{opacity:.078}
+.shot:nth-child(2){object-position:87% 52%}
+.shot:nth-child(3){object-position:91% 49%}
+.filmstrip button[aria-pressed=true]{box-shadow:0 0 18px #ff8d4e23}
+.filmstrip button:not([aria-pressed=true]):hover{transform:translateY(-3px);opacity:1}
+.mixer{display:flex;align-items:center;position:relative;z-index:6}
+.tools #mixButton{min-width:24px;width:24px;color:#ffdfc6}
+#mixButton svg{width:14px;transition:transform .25s}
+#mixButton[aria-expanded=true] svg{transform:rotate(180deg)}
+#mixPanel{position:absolute;top:calc(100% + 8px);right:-18px;border:1px solid #d8e5c838;padding:19px 22px 12px;background:linear-gradient(135deg,#1d2b28ee,#101615f5 84%);backdrop-filter:blur(26px);box-shadow:0 24px 80px #0007;border-radius:14px;width:min(332px,90vw);animation:arrive .26s ease both}
+.mix-heading,.mix-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mix-heading{border-bottom:1px dashed #f9dec53b;padding-bottom:15px;margin-bottom:11px}
+.mix-heading .micro{font:.68rem var(--mono);letter-spacing:.16em}
+.mix-heading h3{font:600 1.36rem/1.2 var(--song);margin-top:7px}
+#projector .tools #mixPanel #mixToggle{width:auto;min-width:62px;min-height:38px;background:var(--paper);color:#0f1916;font-size:.875rem;border-radius:22px;padding:7px 13px;font-weight:600;flex-shrink:0}
+#mixPanel label{display:grid;grid-template-columns:3.1rem 1fr 3rem;align-items:center;gap:8px;font-size:.92rem}
+#mixPanel output{font: .88rem var(--mono);color:#ffd9ba;text-align:right}
+#mixPanel input{width:100%;height:42px;cursor:pointer;background:linear-gradient(90deg,#ff9876 var(--level),#ffffff2e var(--level)) center / 100% 4px no-repeat}
+#mixPanel input::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#ffe4cf;box-shadow:0 0 0 4px #ffc89317}
+#mixPanel input::-moz-range-thumb{width:17px;height:17px;border:0;border-radius:50%;background:#ffe4cf}
+#mixPanel input:focus-visible{outline:1px solid #ffae91;outline-offset:1px}
+.mix-foot{font-size:.84rem;color:#d4cbbd;margin-top:5px}
+#mixPanel .mix-foot button{font-size:.86rem;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#f8e2cd75}
+@media(max-width:1080px){.tools{gap:7px}#soundtext{display:none}}
+@media(max-width:670px){
+ .shot:nth-child(2){object-position:94% 50%}
+ .shot:nth-child(3){object-position:92% 50%}
+ #projector .tools{gap:5px}
+ #projector .tools .mixer #mixButton{width:23px;min-width:23px}
+ .mixer{position:static}
+ #mixPanel{top:63px;right:var(--edge);z-index:7;width:min(335px,89.6vw);padding-inline:18px}
+ .topline nav{z-index:1}
+ #pair{color:#ffccb1}
+ #pair::after{content:'';height:2px;background:#fba482;width:18px;position:absolute;bottom:0;opacity:.8}
+}
+@media(max-width:379px){
+ #projector .tools #full{display:none}
+}
+@media(max-width:365px){
+ #projector .tools{gap:1px}
+ #projector #sound{min-width:28px}
+ #projector .tools .mixer #mixButton{width:20px;min-width:20px}
+ #mixPanel{padding-inline:14px}
 }

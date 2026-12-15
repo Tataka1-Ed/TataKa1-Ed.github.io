@@ -2665,10 +2665,130 @@ window.MF_EN = [
 })();
 
 ;
+// Three original miniature scores. Each line is a bass, an inner voicing
+// and a top note. The score follows audio time, including pauses.
+(() => {
+ 'use strict';
+ const music={
+   night:{bpm:68,beats:4,measures:[
+     [38,53,57,60,64],[43,53,57,59,62],[36,52,55,59,62],[41,52,57,60,64],
+     [35,50,53,57,62],[40,50,56,60,65],[33,48,52,55,59],[33,49,55,58,64]
+   ],line:[[0,1.5,69,1.3],[0,3,67,.8],[1,0,64,2],[2,2.5,62,.7],[2,3.2,64,.5],
+     [3,0,69,2.8],[4,1,65,1.4],[4,2.65,64,.6],[5,.25,62,1.4],[5,2.5,60,1],
+     [6,0,59,2.5],[7,2,61,.7],[7,3,64,.8]]},
+   train:{bpm:94,beats:4,measures:[
+     [43,55,59,62,69],[38,54,57,62,66],[40,55,59,62,67],[36,55,59,64,67],
+     [33,52,55,60,64],[35,54,57,62,66],[36,52,55,59,64],[38,54,57,62,64]
+   ],line:[[0,0,71,1.25],[0,1.5,69,1.5],[1,0,66,2],[1,3.5,62,.5],[2,0,67,1.25],
+     [2,2,71,1.8],[3,.5,74,1.5],[3,2.5,72,1.3],[4,0,69,2.8],[5,1,66,1.5],
+     [5,2.5,62,.6],[6,0,64,2.2],[6,3,67,.7],[7,.5,66,2.6]]},
+   coast:{bpm:57,beats:3,measures:[
+     [41,53,57,60,67],[36,52,55,60,64],[38,50,53,57,64],[34,50,53,57,60],
+     [41,53,57,60,64],[33,52,55,60,64],[34,50,53,57,62],[36,50,53,55,60]
+   ],line:[[0,.5,69,2.25],[1,.75,67,1.7],[2,.25,64,1.85],[2,2.2,65,.7],
+     [3,.25,62,2.6],[4,1,60,1.7],[5,0,64,2.7],[6,.5,65,1.45],[6,2,69,.8],[7,.2,67,2.7]]}
+ };
+ const bank=new WeakMap();
+ function instruments(ctx){
+   if(bank.has(ctx))return bank.get(ctx);
+   const rate=24000,samples={};
+   // Soft hammer, picked harmonics and a slowly beating pair of string tones.
+   for(const [name,partials] of Object.entries({keys:[1,.35,.18,.13,.038,.06],pluck:[1,.52,.12,.24,.075,.09,.018],air:[1,.22,.09,.04]})){
+     const sample=ctx.createBuffer(1,rate*5,rate),a=sample.getChannelData(0);
+     for(let i=0;i<a.length;i++){
+       const t=i/rate,angle=t*2*Math.PI*220;
+       let v=0;
+       for(let h=0;h<partials.length;h++){
+         const n=h+1;
+         const decay=name==='air'?1:Math.exp(-t*(name==='pluck'?1.35:.62)*Math.sqrt(n));
+         v+=partials[h]*decay*Math.sin(angle*n*(1+.00011*h*h));
+       }
+       v+=(name==='air'?.7:.15)*Math.sin(angle*1.003)*Math.exp(-.35*t);
+       if(name!=='air'&&t<.042)v+=(Math.random()-.5)*.07*Math.exp(-t*95);
+       a[i]=v*.46;
+     }
+     samples[name]=sample;
+   }
+   const tail=ctx.createBuffer(2,Math.floor(ctx.sampleRate*1.7),ctx.sampleRate);
+   for(let c=0;c<2;c++){
+     const data=tail.getChannelData(c);
+     for(let i=Math.floor(ctx.sampleRate*.03);i<data.length;i++)data[i]=(Math.random()-.5)*Math.pow(1-i/data.length,3.7);
+   }
+   samples.tail=tail;bank.set(ctx,samples);return samples;
+ }
+ function play(ctx,bus,scene){
+   const {bpm,beats,measures,line}=music[scene],beat=60/bpm;
+   const samples=instruments(ctx),voices=new Set();
+   const room=ctx.createConvolver(),wet=ctx.createGain(),mix=ctx.createGain();
+   room.buffer=samples.tail;wet.gain.value=scene==='coast'?.39:.24;
+   mix.connect(bus);mix.connect(room).connect(wet).connect(bus);
+   function note(voice,at,midi,len,level,position=0){
+     const src=ctx.createBufferSource(),amp=ctx.createGain(),f=amp.gain;
+     src.buffer=samples[voice];
+     const speed=2**((midi-57)/12);
+     src.playbackRate.value=speed;
+     const duration=Math.min(4.94/speed,len*beat+.48),end=at+duration;
+     const attack=voice==='air'?.4:voice==='pluck'?.006:.015;
+     f.setValueAtTime(0,at);
+     f.linearRampToValueAtTime(level,at+Math.min(.35*duration,attack));
+     f.setValueAtTime(level,at+duration*.66);
+     f.exponentialRampToValueAtTime(.0001,end);
+     src.connect(amp);
+     if(ctx.createStereoPanner){
+       const pan=ctx.createStereoPanner();pan.pan.value=position; amp.connect(pan).connect(mix);
+     }else amp.connect(mix);
+     src.start(at);src.stop(end+.02);voices.add(src);src.onended=()=>voices.delete(src);
+   }
+   let bar=0,next=ctx.currentTime+.065;
+   function schedule(){
+     if(next>ctx.currentTime+.58)return;
+     if(next<ctx.currentTime)next=ctx.currentTime+.04;
+     const i=bar%measures.length,chord=measures[i],cycle=Math.floor(bar/8)%3;
+     const at=n=>next+n*beat;
+     note('keys',next,chord[0],beats,.132,-.08);
+     if(scene==='night'){
+       for(let j=1;j<4;j++)note('keys',at(.08+.028*j),chord[j],3,.09,-.3+j*.14);
+       note('keys',at(i%2?2.7:2.44),chord[4],1.5,.083,.34);
+       if(cycle===1)note('air',at(0),chord[2],3.2,.062,-.26);
+     }else if(scene==='train'){
+       const pattern=cycle===2?[1,3,2,4,1,2,3]:[1,2,3,2,4,2,3];
+       pattern.forEach((j,k)=>note('pluck',at(.5+k*.5+(k%2?.018:0)),chord[j],1.4,k%2?.092:.133,k%2?.29:-.28));
+     }else{
+       for(let j=1;j<4;j++)note('air',at(.06*j),chord[j],3,.054,-.54+j*.23);
+       note('keys',at(1.36),chord[4],1.52,.074,.44);
+     }
+     for(const [m,start,pitch,len] of line)if(m===i&&(cycle!==1||start<1.5)){
+       note('keys',at(start),pitch,len,.17,.12);
+       if(cycle===2&&start<1.25)note('keys',at(start+.05),pitch-12,len,.056,-.37);
+     }
+     next+=beat*beats;bar++;
+   }
+   schedule();const clock=setInterval(schedule,215);
+   return ()=>{
+     clearInterval(clock);
+     for(const v of voices)try{v.stop(ctx.currentTime+.8)}catch{}
+     setTimeout(()=>{mix.disconnect();room.disconnect();wet.disconnect()},1100);
+   };
+ }
+ window.MFScore={play};
+})();
+
+;
 // 幕间 · 本地合成环境声。只在用户开启声音后创建 AudioContext。
 (() => {
   'use strict';
-  let ctx, master, white, active;
+  let ctx, master, white, active, ambience, music, quiet=false;
+  const levels={ambience:54,music:48};
+  try{
+    const saved=JSON.parse(localStorage.getItem('mf2-mix'));
+    for(const k of Object.keys(levels))if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=100)levels[k]=saved[k];
+  }catch{}
+  function setMix(k,value){
+    if(!Object.hasOwn(levels,k)||!Number.isFinite(value))return;
+    levels[k]=Math.round(Math.min(100,Math.max(0,value)));
+    if(music)(k==='music'?music:ambience).gain.setTargetAtTime(levels[k]/60,ctx.currentTime,.035);
+    try{localStorage.setItem('mf2-mix',JSON.stringify(levels))}catch{}
+  }
   let selected = 'night', enabled = false, request = 0;
   const random = Math.random;
   const sceneName = value => ['night', 'train', 'coast'].includes(value) ? value : 'night';
@@ -2693,7 +2813,11 @@ window.MF_EN = [
   function create() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     ctx = new Audio();
-    master = gain(ctx.destination, 0);
+    const soft=ctx.createDynamicsCompressor();
+    soft.threshold.value=-12;soft.knee.value=12;soft.ratio.value=3;
+    soft.attack.value=.007;soft.release.value=.2;soft.connect(ctx.destination);
+    master = gain(soft, 0);
+    ambience=gain(master,levels.ambience/60);music=gain(master,levels.music/60);
     white = ctx.createBuffer(2, 24000 * 7, 24000);
     for (let ch = 0; ch < 2; ch++) {
       const samples = white.getChannelData(ch);
@@ -2702,7 +2826,8 @@ window.MF_EN = [
   }
 
   function makeScene(name) {
-    const bus = gain(master, 0), sources = [];
+    const bus = gain(ambience, 0), score=gain(music,0), sources = [];
+    const stopScore=window.MFScore.play(ctx,score,name);
     const now = ctx.currentTime;
     function loop(buffer, target) {
       const source = ctx.createBufferSource();
@@ -2770,11 +2895,13 @@ window.MF_EN = [
       taps(false);
     }
     bus.gain.setTargetAtTime(1, now, .27);
+    score.gain.setTargetAtTime(.86, now, .22);
     return {
       name,
       stop() {
         const time = ctx.currentTime;
         bus.gain.setTargetAtTime(0, time, .15);
+        score.gain.setTargetAtTime(0,time,.14);stopScore();
         for (const source of sources) source.stop(time + 1);
       }
     };
@@ -2797,7 +2924,7 @@ window.MF_EN = [
       if (token !== request || document.hidden || ctx.state !== 'running') return false;
       enabled = true;
       scene(selected);
-      master.gain.setTargetAtTime(.52, ctx.currentTime, .03);
+      master.gain.setTargetAtTime(quiet?0:.58, ctx.currentTime, .075);
       return true;
     } catch {
       if (token === request) disable();
@@ -2828,7 +2955,17 @@ window.MF_EN = [
       env.exponentialRampToValueAtTime(.0001, time + length);
       node.start(time, random() * 6, length);
     }
-    if (type === 'print') {
+    if (type==='join'||type==='match'||type==='vote'){
+      const tones=type==='match'?[392,493.88,587.33,739.99]:type==='join'?[392,587.33]:[523.25];
+      tones.forEach((hz,j)=>{
+        const osc=ctx.createOscillator(),g=gain(master,0),at=start+j*.085;
+        const end=at+(type==='vote'?.17:.82);
+        osc.frequency.value=hz;osc.connect(g);g.gain.setValueAtTime(0,at);
+        g.gain.linearRampToValueAtTime(type==='vote'?.024:.048,at+.011);
+        g.gain.exponentialRampToValueAtTime(.0001,end);
+        osc.start(at);osc.stop(end+.01);
+      });
+    } else if (type === 'print') {
       for (let i = 0; i < 13; i++) click(i * .033, 950 + random() * 280, .11, .085);
       click(.46, 550, .28, .11);
     } else if (type === 'cut') {
@@ -2845,10 +2982,11 @@ window.MF_EN = [
     else if (enabled) ctx.resume().catch(() => {});
   }
   document.addEventListener('visibilitychange', visibility);
-  function quietForPreview(quiet){
-    if(ctx && enabled && ctx.state!=='closed')master.gain.setTargetAtTime(quiet?0:.52,ctx.currentTime,.06);
+  function quietForPreview(value){
+    quiet=value;
+    if(ctx && enabled && ctx.state!=='closed')master.gain.setTargetAtTime(quiet?0:.58,ctx.currentTime,.06);
   }
-  window.MFSound = { enable, disable, scene, cue, quietForPreview };
+  window.MFSound = { enable, disable, scene, cue, quietForPreview, setMix, levels };
 })();
 
 ;
@@ -6763,7 +6901,7 @@ var qrcode = function() {
     return {goal,like,open:!goal&&like===null,max:limits[time%6],
       noHeavy:!!(n&4),noHorror:!!(n&2),noRomance:!!(n&1)};
   }
-  function encode({id,invite,picks,offset,votes,seat,agreedAt}){
+  function encode({id,invite,picks,offset,votes,seat,agreedAt,host,expires}){
     const live=id!==''||invite!=='';
     check(!live||(token(id)&&token(invite)));
     check(Array.isArray(picks)&&picks.length===2&&picks[0]);
@@ -6774,6 +6912,12 @@ var qrcode = function() {
     const waiting=picks[1]===null;
     check(!live||waiting);
     check(!waiting||(seat===1&&offset===0&&votes[0]===null&&votes[1]===null));
+    if(host!==undefined){
+      check(live&&waiting&&typeof host==='string'&&/^[A-Za-z0-9_-]{87}$/.test(host));
+      check(Number.isSafeInteger(expires)&&expires>0&&expires%1000===0&&expires/1000<64**6);
+      const code='#duo=2'+packPick(picks[0])+digits(expires/1000,6)+id+invite+host;
+      return code+checksum(code);
+    }
     const data=prefix+packPick(picks[0])+(waiting?'___':packPick(picks[1]))+
       digits(offset/3+seat*200,2)+digits(filmCode(votes[0]),2)+digits(filmCode(votes[1]),2)+id+invite;
     // A matched relay can carry its showtime in whole minutes. Older
@@ -6787,6 +6931,11 @@ var qrcode = function() {
     return data+checksum(data);
   }
   function decode(hash){
+    if(typeof hash==='string'&&hash.length===149&&/^#duo=2[A-Za-z0-9_-]+$/.test(hash)){
+      const invite={picks:[unpackPick(hash.slice(6,9)),null],expires:number(hash.slice(9,15))*1000,
+        id:hash.slice(15,37),invite:hash.slice(37,59),host:hash.slice(59,146),votes:[null,null],offset:0,seat:1};
+      try{return encode(invite)===hash?invite:null}catch{return null}
+    }
     if(typeof hash!=='string'||![21,26,65].includes(hash.length)||
       !hash.startsWith(prefix)||!/^[A-Za-z0-9_-]+$/.test(hash.slice(prefix.length)))return null;
     const body=hash.slice(prefix.length,-3);
@@ -6802,11 +6951,372 @@ var qrcode = function() {
     try{return encode(packet)===hash?packet:null}catch{return null}
   }
   window.MF=window.MF||{};
-  window.MF.roomLink={encode,decode};
+  function readPick(code){
+    if(typeof code!=='string'||!/^[A-Za-z0-9_-]{3}$/.test(code))return null;
+    const p=unpackPick(code);
+    try{return packPick(p)===code?p:null}catch{return null}
+  }
+  window.MF.roomLink={encode,decode,packPick,readPick};
 })();
 
 ;
-// Each phone owns one seat. Poll only while its room is in view.
+// Two ephemeral MQTT 3.1.1 topics over TLS. Clean sessions, QoS 0, no retention.
+// Reconciliation and acknowledgements belong to the two phones, not the broker.
+(() => {
+  'use strict';
+  const utf=typeof TextEncoder!=='undefined'&&new TextEncoder(),str=typeof TextDecoder!=='undefined'&&new TextDecoder();
+  const random=n=>crypto.getRandomValues(new Uint8Array(n));
+  const b64=a=>btoa(String.fromCharCode(...a)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+  const word=s=>{const a=utf.encode(s);return [a.length>>8,a.length&255,...a]};
+  const alg={name:'ECDH',namedCurve:'P-256'};
+  async function identity(){
+    const c=crypto.subtle,keys=await c.generateKey(alg,true,['deriveBits']);
+    return {pub:b64(new Uint8Array(await c.exportKey('raw',keys.publicKey))),priv:await c.exportKey('jwk',keys.privateKey)};
+  }
+  // The invitation pins the host public key and supplies a 128-bit secret.
+  // A guest has its own keypair. Forwarding a used invite does not grant that seat.
+  async function channel(auth){
+    const c=crypto.subtle,secret=await c.importKey('jwk',auth.identity.priv,alg,false,['deriveBits']);
+    const keys=new Map();
+    async function key(peer){
+      if(keys.has(peer))return keys.get(peer);
+      const remote=await c.importKey('raw',bytes(peer),alg,false,[]);
+      const shared=await c.deriveBits({name:'ECDH',public:remote},secret,256);
+      const seed=await c.importKey('raw',shared,'HKDF',false,['deriveKey']);
+      const aes=await c.deriveKey({name:'HKDF',hash:'SHA-256',salt:bytes(auth.invite),info:utf.encode('moodframe/2/'+auth.id)},seed,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+      if(keys.size>=4)keys.delete(keys.keys().next().value);
+      keys.set(peer,aes);return aes;
+    }
+    const config=(iv,to)=>({name:'AES-GCM',iv,additionalData:utf.encode('mf2/'+auth.id+'/'+to)});
+    return {
+      async seal(guest,message){
+        const iv=random(12),aes=await key(auth.seat?auth.host:guest);
+        const data=await c.encrypt(config(iv,1-auth.seat),aes,utf.encode(JSON.stringify(message)));
+        return new Uint8Array([...bytes(guest),...iv,...new Uint8Array(data)]);
+      },
+      async open(packet){
+        if(packet.length<95||packet.length>1536||packet[0]!==4)return;
+        const guest=b64(packet.slice(0,65));
+        if(auth.seat&&guest!==auth.identity.pub)return;
+        const aes=await key(auth.seat?auth.host:guest);
+        const data=await c.decrypt(config(packet.slice(65,77),auth.seat),aes,packet.slice(77));
+        return [guest,JSON.parse(str.decode(data))];
+      }
+    };
+  }
+  function connect(auth,onMessage,onClose){
+    const topic='moodframe/v2/'+auth.id+'/',receive=topic+auth.seat,send=topic+(1-auth.seat);
+    const ws=new WebSocket('wss://demo.tbmq.io/mqtt','mqtt');
+    ws.binaryType='arraybuffer';
+    let stop=false,phase=0,rest=new Uint8Array(0),ok,fail,ping,last=Date.now();
+    const ready=new Promise((resolve,reject)=>{ok=resolve;fail=reject});
+    const timeout=setTimeout(()=>close(true),10500);
+    function frame(type,data=[]){
+      if(stop||ws.readyState!==1)throw Error('network');
+      const n=data.length;
+      ws.send(new Uint8Array([type,...(n<128?[n]:[128|(n%128),n>>7]),...data]));
+    }
+    function close(unexpected=false){
+      if(stop)return;
+      clearTimeout(timeout);clearInterval(ping);
+      if(!unexpected&&phase===2)try{frame(224)}catch{}
+      stop=true;fail(Error('network'));
+      ws.close();
+      if(unexpected&&phase===2)onClose();
+    }
+    function packet(type,payload){
+      last=Date.now();
+      if(type===32&&phase===0){
+        if(payload.length!==2||payload[1])return close(true);
+        phase=1;frame(130,[0,1,...word(receive),0]);return;
+      }
+      if(type===144&&phase===1){
+        if(payload.length!==3||payload[0]||payload[1]!==1||payload[2]!==0)return close(true);
+        clearTimeout(timeout);phase=2;ok();
+        ping=setInterval(()=>{
+          if(Date.now()-last>48000)return close(true);
+          try{frame(192)}catch{close(true)}
+        },18000);
+        return;
+      }
+      if(phase!==2||type!==48)return;
+      const end=2+payload[0]*256+payload[1];
+      if(end!==receive.length+2||str.decode(payload.slice(2,end))!==receive)return;
+      onMessage(payload.slice(end));
+    }
+    ws.onopen=()=>{
+      if(stop)return;
+      if(ws.protocol!=='mqtt')return close(true);
+      frame(16,[...word('MQTT'),4,130,0,45,...word('mf'+b64(random(12))),...word('demo')]);
+    };
+    ws.onmessage=e=>{
+      if(stop||!(e.data instanceof ArrayBuffer))return;
+      if(rest.length+e.data.byteLength>32768)return close(true);
+      rest=new Uint8Array([...rest,...new Uint8Array(e.data)]);
+      while(!stop&&rest.length>=2){
+        let start=1,n=0,b;
+        do{
+          if(start===rest.length)return;
+          if(start>2)return close(true);
+          b=rest[start];n+=(b&127)*128**(start-1);start++;
+        }while(b&128);
+        if(n>4096)return close(true);
+        if(rest.length<start+n)return;
+        const type=rest[0],payload=rest.slice(start,start+n);
+        rest=rest.slice(start+n);
+        packet(type,payload);
+      }
+    };
+    ws.onerror=ws.onclose=()=>close(true);
+    return {ready,send:payload=>frame(48,[...word(send),...payload]),close:()=>close(),healthy:()=>!stop&&phase===2&&Date.now()-last<46000};
+  }
+  window.MF.roomWire={channel,identity,connect};
+})();
+
+;
+// A owns the room snapshot. B sends numbered commands, and only shows
+// changes after A acknowledges them. A retry never applies a command twice.
+(() => {
+ 'use strict';
+ const {roomLink:link,roomWire:wire}=window.MF;
+ const isInt=n=>Number.isSafeInteger(n)&&n>=0;
+ const token=()=>Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-');
+ const error=code=>{throw Error(code)};
+ function change(old,seat,cmd,check,now=Date.now()){
+   const s={...old,rev:old.rev+1};
+   const {op,round}=cmd;
+   if(op==='pick'||op==='join'){
+     const p=link.readPick(cmd.p);
+     if(!p||op==='join'&&(!seat||old.picks[1]))error('invalid');
+     s.picks=old.picks.slice();s.picks[seat]=p;s.offset=0;
+   }else{
+     if(!old.picks[1]||round!==s.round)error('stale');
+     if(op==='vote'){
+       if(cmd.vote!==null&&!isInt(cmd.vote))error('invalid');
+       if(s.votes[seat]===cmd.vote)return old;
+       s.votes=s.votes.slice();s.votes[seat]=cmd.vote;
+       if(!check(s).valid)error('invalid');
+       s.agreedAt=s.votes[0]!==null&&s.votes[0]===s.votes[1]?now:null;
+       return s;
+     }
+     if(op!=='next')error('invalid');
+     const count=check(s).list.length;
+     if(count<=3||cmd.offset!==(s.offset+3<count?s.offset+3:0))error('stale');
+     s.offset=cmd.offset;
+   }
+   s.round++;s.votes=[null,null];s.agreedAt=null;
+   return s;
+ }
+ function session(auth,{check,save,update,status,ended}){
+   const guest=auth.seat===1;
+   let channel,wireLink,opening,stopped=false,started=false,serial=Promise.resolve(),pending,replyTimer;
+   let lastSeen=0,acked=0,beat,expiresTimer,reconnect,failures=0,connected=false,backlog=0;
+   const current=()=>auth.snap;
+   const available=()=>connected&&wireLink?.healthy();
+   function indicate(){
+     if(stopped)return;
+     const together=lastSeen&&Date.now()-lastSeen<33000;
+     status(!available()?'offline':!current()?.picks[1]?'waiting':!together?'away':
+       !guest&&acked<current().rev?'sending':'online');
+   }
+   function stop(){
+     if(stopped)return;
+     stopped=true;connected=false;
+     clearTimeout(replyTimer);clearInterval(beat);clearTimeout(expiresTimer);clearTimeout(reconnect);
+     wireLink?.close();wireLink=null;
+     if(pending){const task=pending;pending=null;task.reject(Error('closed'))}
+   }
+   function finish(){
+     if(stopped)return;
+     stop();ended();
+   }
+   function retry(){
+     if(stopped||!started)return;
+     clearTimeout(reconnect);
+     reconnect=setTimeout(()=>wake(),Math.min(18000,1500*2**Math.min(failures++,4)));
+   }
+   async function publish(peer,msg){
+     if(stopped||!available())return false;
+     const packet=await channel.seal(peer,msg);
+     if(stopped||!available())return false;
+     wireLink.send(packet);return true;
+   }
+   async function sendState(peer=auth.guest,ack,code){
+     if(!peer)return;
+     if(code==='full'||code==='ended')return publish(peer,{ack,code});
+     const s=current();
+     const packet=link.encode({id:'',invite:'',picks:s.picks,votes:s.votes,offset:s.offset,agreedAt:s.agreedAt,seat:1});
+     return publish(peer,{ack,code,rev:s.rev,round:s.round,packet});
+   }
+   function store(s,notify){
+     auth.snap=s;
+     save();
+     if(notify)update(s);
+     indicate();
+   }
+   async function processGuest(peer,m){
+     if(!isInt(m.seq)||!m.seq||typeof m.id!=='string'||m.id.length>40||typeof m.op!=='string')return;
+     if(auth.guest&&auth.guest!==peer)return sendState(peer,m.id,'full');
+     if(!auth.guest&&m.op!=='join')return;
+     if(m.seq<=(auth.lastSeq||0))return sendState(peer,m.id,auth.lastSeq===m.seq?auth.lastError:'stale');
+     let s=current(),code;
+     if(m.op==='end'){
+       await sendState(peer,m.id,'ended');finish();return;
+     }
+     if(m.op!=='read'&&!(auth.guest&&m.op==='join')){
+       try{s=change(s,1,m,check)}catch(e){
+         if(!auth.guest)return;
+         code=e.message==='stale'?'stale':'invalid';
+       }
+     }
+     lastSeen=Date.now();
+     if(isInt(m.seen)&&m.seen<=s.rev)acked=Math.max(acked,m.seen);
+     auth.lastSeq=m.seq;auth.lastError=code;auth.guest=peer;
+     const changed=s!==current();
+     store(s,changed);
+     await sendState(peer,m.id,code);
+   }
+   async function processHost(m){
+     const task=pending&&pending.cmd.id===m.ack?pending:null;
+     if(m.code==='ended'){
+       if(task&&task.cmd.op==='end'){settle(task,{ended:true});stop()}else finish();
+       return;
+     }
+     if(m.code==='full'){if(task)settle(task,null,'full');return}
+     if(!isInt(m.rev)||m.rev<2||!isInt(m.round)||m.round>=m.rev)return;
+     const p=link.decode(m.packet);
+     if(!p||p.id||p.seat!==1||!p.picks[1])return;
+     const next={...p,id:auth.id,rev:m.rev,round:m.round,expires:auth.expires};
+     const changed=!current()||next.rev>current().rev;
+     if(changed&&!check(next).valid)return;
+     lastSeen=Date.now();
+     if(changed)store(next,!task||m.code==='stale');
+     if(task)settle(task,current(),m.code==='stale'?'stale':m.code==='invalid'?'invalid':undefined);
+     if(changed)await publish(auth.identity.pub,{seen:current().rev});
+     indicate();
+   }
+   function receive(data){
+     if(stopped||backlog>=12)return;
+     backlog++;
+     serial=serial.then(async()=>{
+       if(stopped||Date.now()>=auth.expires)return;
+       const result=await channel.open(data);
+       if(!result||stopped)return;
+       const [peer,m]=result;
+       if(!m||typeof m!=='object')return;
+       if(guest)return processHost(m);
+       if(!m.op&&auth.guest===peer&&isInt(m.seen)&&m.seen<=current().rev){
+         if(m.seen>acked){acked=m.seen;lastSeen=Date.now();indicate()}
+         return;
+       }
+       return processGuest(peer,m);
+     }).catch(()=>{}).finally(()=>{backlog--});
+   }
+   async function connect(){
+     if(stopped)error('closed');
+     if(available())return;
+     if(opening)return opening;
+     clearTimeout(reconnect);
+     opening=(async()=>{
+       if(!auth.identity)auth.identity=await wire.identity();
+       if(!guest)auth.host=auth.identity.pub;
+       if(!channel)channel=await wire.channel(auth);
+       if(stopped)error('closed');
+       wireLink?.close();
+       connected=false;
+       wireLink=wire.connect(auth,receive,()=>{connected=false;indicate();retry()});
+       await wireLink.ready;
+       if(stopped)error('closed');
+       connected=true;failures=0;
+       if(!started){
+         started=true;
+         expiresTimer=setTimeout(finish,Math.max(0,auth.expires-Date.now()));
+         beat=setInterval(()=>{
+           if(Date.now()>=auth.expires){finish();return}
+           indicate();
+           if(document.hidden)return;
+           if(!available()){if(!opening)wake();return}
+           if(guest&&!pending&&current())heartbeat();
+           else if(!guest&&auth.guest&&acked<current().rev&&Date.now()-lastSeen<35000)sendState().catch(()=>{});
+         },12000);
+       }
+       indicate();
+     })();
+     try{await opening}finally{opening=null}
+   }
+   async function wake(){
+     if(stopped)return;
+     if(Date.now()>=auth.expires){finish();return}
+     try{
+       await connect();
+       if(guest){
+         if(pending)await publish(auth.identity.pub,pending.cmd);
+         else if(current())heartbeat();
+       }else if(auth.guest)await sendState();
+       indicate();
+     }catch{retry()}
+   }
+   function stamp(cmd){
+     auth.seq=(auth.seq||0)+1;
+     if(current())save();
+     return {...cmd,id:token(),seq:auth.seq,seen:current()?.rev||0};
+   }
+   function heartbeat(){
+     publish(auth.identity.pub,stamp({op:'read'})).catch(()=>{});
+   }
+   function settle(task,data,code){
+     if(task!==pending)return;
+     clearTimeout(replyTimer);pending=null;
+     if(code)task.reject(Error(code));else task.resolve(data);
+   }
+   function ask(cmd){
+     if(pending)return Promise.reject(Error('busy'));
+     return new Promise((resolve,reject)=>{
+       const task=pending={cmd:stamp(cmd),resolve,reject};
+       let attempts=0;
+       const send=()=>{
+         if(stopped||task!==pending)return;
+         if(++attempts>(cmd.op==='join'?9:4)){settle(task,null,'away');return}
+         if(available())publish(auth.identity.pub,task.cmd).catch(()=>{});
+         else wake();
+         replyTimer=setTimeout(send,attempts===1?1400:2850);
+       };
+       send();
+     });
+   }
+   async function request(op,props={}){
+     if(Date.now()>=auth.expires)error('missing');
+     if(!guest&&op==='create'){
+       auth.snap={id:auth.id,expires:auth.expires,seat:0,rev:1,round:0,offset:0,picks:[props.pick,null],votes:[null,null],agreedAt:null};
+     }
+     if(!guest&&op==='end'){
+       if(auth.guest)await sendState(auth.guest,undefined,'ended').catch(()=>{});
+       stop();return {ended:true};
+     }
+     await connect();
+     if(stopped)error('closed');
+     if(Date.now()>=auth.expires)error('missing');
+     const cmd={op,round:props.round,vote:props.vote,offset:props.offset};
+     if(props.pick)cmd.p=link.packPick(props.pick);
+     if(guest){
+       if(op==='read'&&current()){heartbeat();return current()}
+       return ask(cmd);
+     }
+     if(op!=='create'&&op!=='read'){
+       const s=change(current(),0,cmd,check);
+       store(s,false);
+     }
+     if(auth.guest)await sendState().catch(()=>{});
+     return current();
+   }
+   return {request,stop,wake};
+ }
+ window.MF.roomLive={session,change};
+})();
+
+;
+// One invitation, two independent seats. Legacy server rooms and manual links still work.
 (() => {
  'use strict';
  const {roomLink,duo,discovery,films}=window.MF;
@@ -6830,7 +7340,7 @@ var qrcode = function() {
  const tags=p=>[p.max?I.mins(p.max):'',...Object.keys(avoid).filter(k=>p[k]).map(k=>W(avoid[k]))].filter(Boolean);
  const local=()=>['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  function shareBase(){
-   if(local()||location.origin===hosted)return location.origin+location.pathname.replace(/index\.html$/,'');
+   if(local())return location.origin+location.pathname.replace(/index\.html$/,'');
    return github;
  }
  async function send(payload){
@@ -6879,6 +7389,33 @@ var qrcode = function() {
    const {$,html,icon,cover,heading,show,go,back,showFilm,dialog,panel,notice,sound,goals,preferences,startLocal,makeTicket}=ui;
    let state=null,auth=null,incoming=null,mode='create',draft=null,timer,serial=0,busy=false,issue='',offline=false,remembered=true;
    let filter='',limit=18,shareURL='',localOnly=false,confirm='',outgoing=false,openingLink=false,exchange=false;
+   let live=null,linkState='',cloud=false;
+   const stopLive=()=>{live?.stop();live=null;linkState=''};
+   function realtime(){
+     if(live)return live;
+     const a=auth;
+     live=window.MF.roomLive.session(a,{
+       check:result,
+       save:()=>{if(auth===a)remembered=remember(a,a.expires)},
+       status:next=>{
+         if(auth!==a||next===linkState)return;
+         linkState=next;
+         if(mode==='board'&&visible()){
+           const lost=next==='offline',canLeave=!!panel.querySelector('[data-room="leave"]');
+           if(offline!==lost||!confirm&&canLeave!==(lost||next==='away')){
+             offline=lost;if(next==='online'&&issue==='away')issue='';redraw();
+           }else connection();
+         }
+       },
+       update:next=>{
+         if(auth!==a||state&&state.rev>=next.rev)return;
+         if(mode==='board')applyState(next,true);
+         else if(state)state=next;
+       },
+       ended:()=>{if(auth===a){busy=false;failure('missing')}}
+     });
+     return live;
+   }
    const button=(k,label,cl='outline',extra='')=>'<button type="button" class="'+cl+'" data-room="'+k+'" '+extra+'>'+label+'</button>';
    const opt=(k,v,label,on,cl='option')=>button(k,label,cl,'data-rv="'+v+'" aria-pressed="'+on+'"');
    const member=i=>i===1?'B':'A';
@@ -6889,6 +7426,7 @@ var qrcode = function() {
    const page=(title,body,wide=false,eyebrow='CINEMA FOR TWO')=>show('room',heading(title,eyebrow)+body,wide);
    const currentPick=()=>state?state.seat:incoming?1:0;
    const err=code=>({
+     away:t('暂时没收到对方的回应。请两人都打开选片页，点「重试」，不用再发链接。','No reply yet. Keep both phones on this page and retry. Use the same invite.'),
      seat:t('这是个人座位链接。请用加入时的浏览器打开，或让发起人用「复制链接」或二维码邀请你。','This is a personal seat link. Return in your original browser or ask the host for the invitation link or QR code.'),
      missing:t('房间已结束或已过两小时，请重新邀请。','This room has ended or expired. Create a new invitation.'),
      full:t('两个座位都有人了。请用加入时的浏览器打开，或另开一场。','Both seats are taken. Return in the browser you joined with or start a new room.'),
@@ -6901,7 +7439,7 @@ var qrcode = function() {
    })[code]||'';
    const errorLine=()=>issue?'<div role="alert" class="room-error">'+err(issue)+'</div>':'';
    function clear(){
-     serial++;clearTimeout(timer);state=null;incoming=null;auth=null;busy=false;issue='';confirm='';offline=false;localOnly=false;remembered=true;outgoing=false;shareURL='';mode='create';exchange=false;
+     stopLive();cloud=false;serial++;clearTimeout(timer);state=null;incoming=null;auth=null;busy=false;issue='';confirm='';offline=false;localOnly=false;remembered=true;outgoing=false;shareURL='';mode='create';exchange=false;
      const p=preferences();
      draft={...empty(),goal:p.goal||'',max:+p.max||0,noRomance:!!p.noRomance,noHeavy:!!p.noHeavy};
    }
@@ -6912,7 +7450,7 @@ var qrcode = function() {
    function render(){
      clearTimeout(timer);shareURL='';
      if(mode==='failure'){
-       page(t('这场放映无法加入','Unable to join'),errorLine()+'<div class="room-actions">'+button('new',t('重新邀请','Start a new room'),'primary')+button('local',t('同屏选片','One screen'))+'</div>');
+       panel.removeAttribute('aria-busy');page(t('这场放映无法加入','Unable to join'),errorLine()+'<div class="room-actions">'+button('new',t('重新邀请','Start a new room'),'primary')+button('local',t('同屏选片','One screen'))+'</div>');
        return
      }
      if(mode==='resume'){
@@ -6928,16 +7466,19 @@ var qrcode = function() {
    function setup(){
      const seat=currentPick(),edit=mode==='edit',join=mode==='join',p=draft;
      const manualStart=!join&&!edit&&(exchange||location.protocol==='file:');
-     const fallback=!edit&&!busy&&(issue==='network'||issue==='busy');
+     panel.setAttribute('aria-busy',String(busy));
+     const fallback=!edit&&!busy&&(issue==='network'||issue==='busy'||issue==='away');
      const film=p.like===null?null:films[p.like];
      const title=edit?t('修改我的偏好','Edit my picks'):join?t('有人邀你一起看电影','Join a movie night'):t('今晚，一起看什么？','A film for two');
+     const instant=!manualStart&&!edit&&(join?!!incoming.host:!cloud);
      const intro=edit?t('保存后两人重新选片，已有投票会清空。','Saving changes restarts voting for both seats.'):
+       instant?(join?t('选好偏好加入。请发起人也停留在选片页，两人就能实时投票。','Choose your preferences. Keep both phones on this page to vote live.'):t('只需发一次邀请。两人各选各的，投中同一部就能出票。','Send one invitation. Vote on your own phones and get a ticket when you agree.')):
        join?(incoming.id?t('选好偏好再加入。每人一票，投给同一部就能出票。','Set your preferences, then join. Vote for the same film to get a ticket for two.'):t('这是一场链接接力。选好电影后，把结果链接发回去。','This is a link exchange. Send your pick back after voting.')):
        manualStart?t('手动回传 · 先发邀请，收到对方的新链接后再投票。','Link exchange · Send an invitation, then open the reply to vote.'):
-       t('分享邀请链接或二维码。对方加入后，两边自动同步。','Share a link or QR code. Picks sync when your partner joins.');
+       t('备用云房间 · 分享邀请链接或二维码，对方加入后自动同步。','Cloud room · Share a link or QR code. Picks sync when your partner joins.');
      const other=join?incoming.picks[0]:edit?state.picks[1-seat]:null;
-     const label=busy?t('连接中…','Connecting…'):fallback?t('重试','Retry'):edit?t('保存并重新匹配','Update picks'):join?t('加入并匹配','Join & find films'):t('生成邀请','Create invite');
-     const privacy=edit?'':!manualStart&&(!join||incoming.id)?t('仅共享本次偏好和投票。房间 2 小时后失效，链接含发起人的选片偏好。','Only these choices and votes are shared. Rooms expire after 2 hours. Links include the host’s preferences.'):t('链接含两人的偏好和投票，只发给同行的人。','Links contain both picks and votes. Share only with your partner.');
+     const label=busy?t('连接中…','Connecting…'):fallback?t('重试','Retry'):edit?t('保存并重新匹配','Update picks'):join?t('加入并匹配','Join & find films'):instant?t('生成实时邀请','Create live invite'):t('生成邀请','Create invite');
+     const privacy=edit?'':instant?t('本次偏好和投票经加密后由 TBMQ 演示服务转发。房间限两人，有效 2 小时，邀请含发起人的偏好，请勿公开。','TBMQ’s demo service relays encrypted picks and votes. Two seats, two hours. Keep the invite private. It contains the host’s preferences.'):!manualStart&&(!join||incoming.id)?t('仅共享本次偏好和投票。房间 2 小时后失效，链接含发起人的选片偏好。','Only these choices and votes are shared. Rooms expire after 2 hours. Links include the host’s preferences.'):t('链接含两人的偏好和投票，只发给同行的人。','Links contain both picks and votes. Share only with your partner.');
      const entry=!join&&!edit;
      page(title,(entry?tab(true):'')+info(intro,'lead')+
        (other?'<div class="room-other"><b>'+member(1-seat)+'</b>'+html(describe(other))+'</div>':'')+
@@ -6949,9 +7490,11 @@ var qrcode = function() {
        info(t('片长按更短的算，任何一人想避开的都不推荐。','We use the shorter time limit and respect both sets of exclusions.'))+'</section></div>'+
        (privacy?info(privacy,'room-privacy'):'')+
        '<div class="room-actions room-go">'+errorLine()+
-       (edit?button('cancelEdit',W('取消'),'plain'):manualStart?(location.protocol==='file:'?'':button('live',t('换成实时同步','Use live sync'),'plain')):!ready(p)||(!incoming?.id&&join)?'':button('relay',t('手动回传','Link exchange'),fallback?'primary':'plain',busy||!ready(p)?'disabled':''))+
+       (busy&&join&&instant?info(t('正在等发起人上线，请保持两边页面打开。','Waiting for the host. Keep both phones on this page.'),'room-joining'):'')+
+       (fallback&&!join&&!cloud?button('cloud',t('改用云房间','Use cloud room'),'plain'):'')+
+       (edit?button('cancelEdit',W('取消'),'plain'):manualStart?(location.protocol==='file:'?'':button('live',t('换成实时同步','Use live sync'),'plain')):!ready(p)||(!incoming?.id&&join)?'':button('relay',t('手动回传','Link exchange'),'plain',busy||!ready(p)?'disabled':''))+
        (ready(p)?'':'<span>'+t('先选心情或「都可以」','Pick a mood or “No preference”')+'</span>')+
-       button('submit',fallback?label:icon('pair')+label,fallback?'outline':'primary',ready(p)&&!busy?'':'disabled')+'</div>',true);
+       button('submit',fallback?label:icon('pair')+label,'primary',ready(p)&&!busy?'':'disabled')+'</div>',true);
      if(busy)panel.querySelectorAll('[data-room]').forEach(b=>b.disabled=true);
    }
    function seed(){
@@ -6981,10 +7524,14 @@ var qrcode = function() {
    const status=()=>'<div class="room-status" role="status"><i></i><span id="roomSync"></span></div>';
    function connection(){
      const line=$('#roomSync');if(!line)return;
-     line.parentElement.classList.toggle('disconnected',offline||localOnly);
+     line.parentElement.classList.toggle('disconnected',offline||localOnly||['away','sending'].includes(linkState));
      const stamp=d=>new Date(d).toLocaleTimeString(I.en()?'en-GB':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
      line.textContent=localOnly?t('链接接力 · 需要手动回传','Link exchange · Send updates manually'):
        busy?t('同步中…','Syncing…'):offline?t('连接中断 · 将自动重试','Disconnected · Retrying'):
+       linkState==='away'?t('等待对方回到选片页','Waiting for your partner to return'):
+       linkState==='sending'?t('正在送达对方手机','Sending to your partner'):
+       linkState==='online'?t('两人已连接 · '+stamp(state.expires)+' 到期','Both connected · Expires at '+stamp(state.expires)):
+       linkState==='waiting'?t('实时房间 · '+stamp(state.expires)+' 到期','Live room · Expires at '+stamp(state.expires)):
        t('双机同步 · '+stamp(state.expires)+' 到期','Live · Expires at '+stamp(state.expires));
      panel.setAttribute('aria-busy',String(busy));
    }
@@ -6992,13 +7539,16 @@ var qrcode = function() {
      if(confirm==='end')return '<div class="room-actions">'+button('cancel',W('取消'),'plain')+button('quit',localOnly?t('结束接力','Finish exchange'):t('为两人结束房间','End room for both'),'outline')+'</div>';
      if(confirm==='next')return '<div class="room-actions">'+button('cancel',W('取消'),'plain')+button('advance',t('清空投票并换组','Clear votes & continue'),'outline')+'</div>';
      return '<div class="room-actions">'+button('end',localOnly?t('结束接力','Finish'):t('结束房间','End room'),'plain')+
+       button('music',ui.isMuted()?t('播放原声','Play score'):t('静音','Mute'),'plain','aria-pressed="'+!ui.isMuted()+'"')+
        (!localOnly?button('retry',t('刷新','Refresh'),'plain'):'')+
+       (auth?.peer&&(offline||linkState==='away')?button('leave',t('仅退出本机','Leave this device'),'plain'):'')+
        (offline?button('toRelay',t('改用链接接力','Pass a link'),'outline'):'')+
        button('edit',t('改我的偏好','Edit my picks'),'outline')+'</div>';
    }
    function waiting(){
      const packet={id:localOnly?'':auth.id,invite:localOnly?'':auth.invite,picks:state.picks,votes:[null,null],offset:0,seat:1};
-     const msg=localOnly?t('对方选好后会发回新链接。打开它就能看到对方的选择。','Open the link your partner sends back to see their pick.'):
+     if(auth?.peer){packet.host=auth.host;packet.expires=auth.expires}
+     const msg=auth?.peer?t('发完邀请回到这里。两边都打开选片页后，候选和投票会自动同步。','Come back here after sharing. Both phones should keep this page open for live updates.'):localOnly?t('对方选好后会发回新链接。打开它就能看到对方的选择。','Open the link your partner sends back to see their pick.'):
        t('对方加入后，这里会自动出现共同推荐。请用同一浏览器回来。','Picks appear here when your partner joins. Return in this browser.');
      page(t('等待对方加入','Waiting for your partner'),status()+
        '<div class="room-other"><b>A</b>'+html(describe(state.picks[0]))+'</div>'+
@@ -7007,12 +7557,41 @@ var qrcode = function() {
        errorLine()+controls(),false,'PRIVATE SCREENING');
      connection();
    }
+   function alternatives(){
+     // Find a small change on my side. Never weaken the other person's limits.
+     const p=state.picks[state.seat],swap=change=>{
+       const picks=state.picks.slice();picks[state.seat]={...p,...change};
+       return result({...state,picks,offset:0,votes:[null,null]}).list.length;
+     };
+     const suggestions=[];
+     if(p.max)for(const max of [...limits.filter(x=>x>p.max),0]){
+       const n=swap({max});
+       if(n){
+         suggestions.push(button('adjust',(max?I.mins(max):t('不限时长','Any length'))+' · '+I.count(n),'outline','data-rv="'+max+'"'));break;
+       }
+     }
+     if(!p.open){
+       const count=swap({like:null,open:true,goal:''});
+       if(count)suggestions.push(button('adjust',t('我都可以','No preference')+' · '+I.count(count),'outline','data-rv="any"'));
+     }
+     return info(suggestions.length?t('没有同时符合两人条件的电影。试试调整自己的偏好，确认后才会更新。','No shared picks. Preview a change to your preferences before saving.'):t('没有同时符合两人条件的电影。请一起检查时长、心情和避雷选项。','No shared picks. Review your time limits, moods and exclusions together.'),'lead')+
+       '<div class="room-adjust">'+suggestions.join('')+'</div>';
+   }
+   function finale(f,pass){
+     const name=html(I.title(f)),meta=html(I.format(f));
+     return '<section class="room-feature"><div class="room-art">'+button('view',cover(f,true),'feature-cover','data-rv="'+f.id+'" aria-label="'+name+'"')+
+       '<div class="feature-copy"><div class="feature-duet"><span>A</span><span>B</span>'+t('两票一致','Both voted yes')+'</div>'+
+       '<h3>'+name+'</h3><small>'+meta+'</small></div></div><p>'+html(I.synopsis(f))+'</p>'+
+       '<div class="feature-options">'+button('view',t('电影详情','Film details'),'plain','data-rv="'+f.id+'"')+ui.whereButton(f)+'</div></section>'+
+       '<div class="room-decision room-final">'+button('vote',t('撤回我的票','Undo vote'),'plain','data-rv="'+f.id+'" aria-pressed="true"')+
+       (pass?button('sendBack',t('发回结果','Send match'),'outline'):'')+
+       button('ticket',icon('ticket')+W('生成双人票'),'primary')+'</div>';
+   }
    function board(){
      const {list,items,shared,valid}=result(state);
      if(!valid){issue='invalid';mode='failure';render();return}
      const {seat,votes,picks,offset}=state,me=votes[seat],other=votes[1-seat],win=agreed(state);
-     let hint=win?t('你们都选了《'+films[me].title+'》','You both picked '+films[me].en):
-      me==null?(other==null?t('点海报看详情，一人一票。','One vote each. Tap a poster for details.'):t('对方投了《'+films[other].title+'》，轮到你了。','Your partner picked '+films[other].en+'. Your turn.')):
+     let hint=me==null?(other==null?t('点海报看详情，一人一票。','One vote each. Tap a poster for details.'):t('对方投了《'+films[other].title+'》，轮到你了。','Your partner picked '+films[other].en+'. Your turn.')):
       other==null?t('你选了《'+films[me].title+'》，等待对方投票。','You chose '+films[me].en+'. Waiting for your partner.'):
       t('你们选了不同的电影。可以改投，或再换一组。','Different picks. Change your vote or try another group.');
      const pass=localOnly&&outgoing&&me!==null;
@@ -7021,22 +7600,25 @@ var qrcode = function() {
      const summary='<div class="room-duo">'+picks.map((p,i)=>'<div class="room-other"><b>'+member(i)+'</b><span><strong>'+(seat===i?t('我','You'):t('对方','Partner'))+'</strong>'+html(describe(p))+'</span></div>').join('')+'</div>';
      const caption=items.length?(picks.some(p=>p.open)?t('共同候选','Shared picks'):items[0].tier===2?t('双方都匹配','Both match'):t('有些偏好需要折中','Closest matches'))+' · '+I.count(list.length):'';
      let body=status()+summary+info([caption,...conditions].filter(Boolean).join(' · '),'room-limits');
-     if(!items.length)body+=info(t('没有同时符合限制的电影。可以调整自己的片长或避雷选项。','No films fit both sets of limits. Try editing your time limit or exclusions.'),'lead');
+     if(!items.length)body+=alternatives();
+     else if(win)body=status()+finale(films[me],pass);
      else {
        body+='<div class="ballots" data-size="'+items.length+'">'+items.map(f=>{
           const mine=me===f.id,theirs=other===f.id;
-          return '<article class="ballot'+(win&&mine?' agreed':'')+'">'+button('view','<span class="cover">'+cover(f,true)+'</span><span class="ballot-copy"><strong>'+html(I.title(f))+'</strong><small>'+html(I.format(f))+'</small><span>'+html(I.synopsis(f))+'</span></span>','ballot-view','data-rv="'+f.id+'"')+
+          return '<article class="ballot">'+button('view','<span class="cover">'+cover(f,true)+'</span><span class="ballot-copy"><strong>'+html(I.title(f))+'</strong><small>'+html(I.format(f))+'</small><span>'+html(I.synopsis(f))+'</span></span>','ballot-view','data-rv="'+f.id+'"')+
             '<div class="room-vote-row">'+opt('vote',f.id,icon('check')+(mine?t('已投 · 可撤回','My vote · Undo'):t('投这部','Vote for this')),mine,'vote')+
             (theirs?'<span>'+t('对方已投','Partner’s pick')+'</span>':'')+'</div></article>'
        }).join('')+'</div>';
-       const next=!win&&list.length>3?button('next',icon('swap')+(offset+3<list.length?t('换一组','Next picks'):t('回到首组','First picks'))):'';
-       const backLink=pass?button('sendBack',win?t('发回结果','Send match'):t('发回选择','Send pick'),win?'outline':'primary'):'';
-       const control=win?backLink+button('ticket',icon('ticket')+W('生成双人票'),'primary'):backLink||next;
-       body+='<div class="room-decision'+(pass&&win?' room-final':'')+'" role="status"><span>'+html(hint)+'</span>'+control+'</div>';
-       if(pass&&next)body+='<div class="room-alt">'+next+'</div>';
+       const next=list.length>3?button('next',icon('swap')+(offset+3<list.length?t('换一组','Next picks'):t('回到首组','First picks'))):'';
+       const align=!pass&&other!==null;
+       if(align&&me!==null)hint=t('你们选了不同的电影。对方选了《'+films[other].title+'》。','Different picks. Your partner chose '+films[other].en+'.');
+       const control=pass?button('sendBack',t('发回选择','Send pick'),'primary'):align?
+         button('agree',t('我也选它','Match pick'),'primary','data-rv="'+other+'"'):next;
+       body+='<div class="room-decision" role="status"><span>'+html(hint)+'</span>'+control+'</div>';
+       if((pass||align)&&next)body+='<div class="room-alt">'+next+'</div>';
      }
      if(localOnly)body+=sharing({id:'',invite:'',seat:1-seat,picks,votes,offset,agreedAt:state.agreedAt},win?t('把最终结果发给对方','Send your match'):t('发回你的选择','Send your picks back'));
-     page(win?t('今晚就看这部','It’s a match'):t('一起选一部','Choose together'),body+errorLine()+controls(),true,'CINEMA FOR TWO  /  '+member(seat));
+     page(win?t('今晚就看这部','It’s a match'):t('一起选一部','Choose together'),body+errorLine()+controls(),!win,'CINEMA FOR TWO  /  '+member(seat));
      connection();
    }
 
@@ -7045,7 +7627,7 @@ var qrcode = function() {
    }
    function schedule(){
      clearTimeout(timer);
-     if(!visible()||mode!=='board'||busy||localOnly||document.hidden)return;
+     if(!visible()||mode!=='board'||busy||localOnly||document.hidden||auth?.peer)return;
      timer=setTimeout(()=>sync('read',{},true),offline?5200:agreed(state)?5000:2400);
    }
    function applyState(next,keep=false){
@@ -7057,11 +7639,20 @@ var qrcode = function() {
        const hash=roomLink.encode({...state,id:'',invite:'',seat:1-state.seat});
        setAddress(hash,{mfSender:hash});
      }
-     if(old&&!agreed(old)&&agreed(state))sound.cue('print');
-     if(visible())redraw(keep&&!!old?.picks[1]&&old.round===state.round);
+     if(auth?.peer&&visible()&&remembered){
+       // A browser's own Share button works while the guest seat is open.
+       // A seat key is always local, and the URL stops inviting after the join.
+       const hash=state.picks[1]?'#room='+auth.id:roomLink.encode({id:auth.id,invite:auth.invite,host:auth.host,
+           expires:auth.expires,picks:state.picks,votes:[null,null],offset:0,seat:1});
+       if(location.hash!==hash)setAddress(hash);
+     }
+     if(old&&!agreed(old)&&agreed(state))sound.cue('match');
+     else if(old&&!old.picks[1]&&state.picks[1])sound.cue('join');
+     else if(old&&old.votes[state.seat]!==state.votes[state.seat]&&state.votes[state.seat]!==null)sound.cue('vote');
+     if(visible())redraw(keep&&!!old?.picks[1]&&old.round===state.round&&agreed(old)===agreed(state));
    }
    function failure(code){
-     if(auth&&code==='missing')forget(auth.id);
+     stopLive();if(auth&&code==='missing')forget(auth.id);
      issue=code;mode='failure';if(visible())render();
    }
    async function sync(op,props={},poll=false){
@@ -7073,14 +7664,15 @@ var qrcode = function() {
        if(mode!=='board')redraw();else connection();
      }
      try{
-       const data=await send({op,id:auth.id,key:auth.key,...props});
+       const data=auth.peer?await realtime().request(op,props):await send({op,id:auth.id,key:auth.key,...props});
        if(id!==serial)return;
        const reconnected=offline;busy=false;offline=false;
        if(data.ended){forget(auth.id);clear();setAddress('');if(visible()){dialog.close();notice(t('房间已结束','Room ended'))}return}
        if(['create','join','read'].includes(op)&&(!state||op!=='read'))remembered=remember(auth,data.expires);
        if(poll&&!reconnected&&data.rev===state?.rev&&!issue){connection();schedule();return}
+       if(auth.peer&&state&&data.rev<state.rev){connection();return}
        if(visible()||op==='create'||op==='join')applyState(data,op==='vote'||op==='read');
-       if(['create','join'].includes(op)&&visible())setAddress('#room='+auth.id);
+       if(!auth.peer&&['create','join'].includes(op)&&visible())setAddress('#room='+auth.id);
      }catch(e){
        if(id!==serial)return;
        busy=false;
@@ -7094,17 +7686,19 @@ var qrcode = function() {
        }
        if(mode==='board'){
          const before=offline;
-         offline=true;
-         if(!poll)issue='unsent';
+         if(auth.peer)linkState=code==='away'?'away':'offline';
+         offline=code!=='away';
+         if(!poll)issue=code==='away'?'away':'unsent';
          if(visible()){if(!before||!poll)redraw();else schedule()}
        }else{
-         issue=code==='busy'?'busy':'network';
+         if(auth?.peer&&!state&&mode!=='resume')stopLive();
+         issue=code==='busy'?'busy':code==='away'?'away':'network';
          if(visible())redraw();
        }
      }
    }
    function manual(data){
-     serial++;busy=false;localOnly=true;auth=null;
+     stopLive();serial++;busy=false;localOnly=true;auth=null;
      outgoing=true;
      applyState({...data,id:'',invite:'',rev:0,round:0,agreedAt:agreed(data)?data.agreedAt||Date.now():null},false);
    }
@@ -7124,7 +7718,12 @@ var qrcode = function() {
        return
      }
      // Reuse credentials on retry when a response may have gone missing.
-     if(!auth)auth={id:join?incoming.id:token(),key:token(),invite:join?incoming.invite:token()};
+     if(!auth){
+       auth={id:join?incoming.id:token(),key:token(),invite:join?incoming.invite:token()};
+       if(join?incoming.host:!cloud){
+         Object.assign(auth,{peer:true,seat:join?1:0,host:incoming?.host,expires:join?incoming.expires:Math.floor(Date.now()/1000+7200)*1000});
+       }
+     }
      issue='';sync(join?'join':'create',{invite:auth.invite,pick});
    }
    function resume(a){
@@ -7132,19 +7731,20 @@ var qrcode = function() {
    }
    function open(){
      if(state&&mode==='board'){
-       go(render,true);if(!localOnly)sync('read');return
+       go(render,true);if(!localOnly){setAddress('#room='+auth.id);sync('read')}return
      }
      const a=saved();clear();
      if(a)resume(a);else go(render,true)
    }
    function openLink(){
      const hash=location.hash;
-     const shortcut=hash==='#together'||hash==='#exchange';
+     const shortcut=['#together','#exchange','#cloud'].includes(hash);
      if(!shortcut&&!/^#(room|duo)=/.test(hash))return;
      if(dialog.open){openingLink=true;dialog.addEventListener('close',()=>{openingLink=false;openLink()},{once:true});dialog.close();return}
      if(shortcut){
        setAddress('');
        if(hash==='#together'){if(localOnly)clear();open();return}
+       if(hash==='#cloud'){clear();cloud=true;go(render,true);return}
        clear();exchange=true;go(render,true);return
      }
      clear();
@@ -7156,6 +7756,8 @@ var qrcode = function() {
      }
      incoming=roomLink.decode(hash);
      if(!incoming){mode='failure';issue='invalid';go(render,true);return}
+     if(incoming.host&&incoming.expires<=Date.now()){mode='failure';issue='missing';go(render,true);return}
+     if(incoming.host&&incoming.expires>Date.now()+10800000){mode='failure';issue='invalid';go(render,true);return}
      if(incoming.id){
        const a=saved(incoming.id);
        if(a){setAddress('#room='+a.id);resume(a);return}
@@ -7206,8 +7808,10 @@ var qrcode = function() {
        return
      }
      if(!visible())return;
+     if(k==='music'){ui.toggleSound();return}
      if(k==='retry'){sync('read');return}
      if(mode!=='board'){
+       if(k==='cloud'){stopLive();auth=null;cloud=true;issue='';redraw();return}
        if(k==='live'){exchange=false;redraw();return}
        if(k==='seed'){filter='';limit=18;go(seed);return}
        if(k==='mood'){draft.goal=draft.goal===v?'':v;draft.open=false}
@@ -7228,8 +7832,17 @@ var qrcode = function() {
        if(film)go(()=>showFilm(film,'',0,0,false,{room:state.picks}));
        return
      }
-     if(k==='edit'){
-       serial++;draft={...state.picks[state.seat]};mode='edit';issue='';confirm='';render();return
+     if(k==='leave'&&auth?.peer){
+       forget(auth.id);clear();setAddress('');dialog.close();return
+     }
+     if(k==='agree'&&state.votes[1-state.seat]===+v){confirm='';vote(+v);return}
+     if(k==='edit'||k==='adjust'){
+       serial++;draft={...state.picks[state.seat]};
+       if(k==='adjust'){
+         if(v==='any')Object.assign(draft,{open:true,goal:'',like:null});
+         else if(limits.includes(+v))draft.max=+v;
+       }
+       mode='edit';issue='';confirm='';render();return
      }
      if(k==='vote'){confirm='';vote(+v);return}
      if(k==='ticket'&&agreed(state)){makeTicket(films[state.votes[0]],state.agreedAt);return}
@@ -7244,10 +7857,14 @@ var qrcode = function() {
      }
    });
    function foreground(){
+     if(!document.hidden&&live){live.wake();return}
      if(!document.hidden&&visible()&&mode==='board'&&!localOnly)sync('read');
      else clearTimeout(timer);
    }
-   dialog.addEventListener('close',()=>{clearTimeout(timer);if(!openingLink&&(location.hash.startsWith('#room=')||location.hash.startsWith('#duo=')))setAddress('')});
+   window.addEventListener('pagehide',stopLive);
+   dialog.addEventListener('close',()=>{clearTimeout(timer);
+     if(auth?.peer){stopLive();serial++;busy=false}
+     if(!openingLink&&(location.hash.startsWith('#room=')||location.hash.startsWith('#duo=')))setAddress('')});
    window.addEventListener('hashchange',openLink);
    window.addEventListener('online',foreground);
    window.addEventListener('pageshow',foreground);
@@ -7256,6 +7873,116 @@ var qrcode = function() {
  };
 })();
 
+
+;
+// Scene-specific light and weather in front of the stills. Keep the face,
+// navigation and caption clear. Render at the same cadence as the film counter.
+(() => {
+ 'use strict';
+ if(typeof document==='undefined')return;
+ const root=document.getElementById('projector'),canvas=document.getElementById('weather');
+ const ctx=canvas.getContext('2d',{alpha:true});
+ if(!ctx)return;
+ const modal=document.getElementById('modal'),narrow=matchMedia('(max-width:670px)');
+ const particles=Array.from({length:116},()=>Array.from({length:6},Math.random));
+ let w,h,frame,last=0,elapsed=0,scene='night',fade=1;
+ const pi=Math.PI,cos=Math.cos,sin=Math.sin;
+ function size(){
+   w=root.clientWidth;h=root.clientHeight;
+   const scale=Math.min(1.6,devicePixelRatio,1480/w,1100/h);
+   canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);
+   ctx.setTransform(scale,0,0,scale,0,0);
+ }
+ const dot=(x,y,r,color)=>{
+   const g=ctx.createRadialGradient(x,y,0,x,y,r);
+   g.addColorStop(0,color);g.addColorStop(1,'transparent');
+   ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+ };
+ function taxi(s){
+   const mobile=narrow.matches;
+   const maxX=w*(mobile?.39:.62),height=h*(mobile?.48:.75);
+   // A blurred pair of passing lamps outside the window.
+   const car=(s/10)%1;
+   if(car<.74){
+     const light=sin(car/.74*pi),x=(1.08-car*1.6)*maxX;
+     dot(x,height*.56,Math.min(156,w*.19),'rgba(255,123,56,'+(.21*light)+')');
+     dot(x-24,height*.61,Math.min(55,w*.09),'rgba(255,187,96,'+(.35*light)+')');
+   }
+   dot(maxX*.76,height*.54,Math.min(186,w*.28),'rgba(63,217,218,'+(.07+.045*sin(s*.89))+')');
+   for(const [a,b,c,d,e,f] of particles){
+     const t=(s*(.022+.072*e)+a)%1;
+     const y=height*(.04+(t*t*.8+t*.26)*.9);
+     const x=(.024+.95*b)*maxX-y*.05+sin(t*19+b*41)*2.4;
+     const r=(.62+1.38*d*d)*(mobile?.84:1);
+     const alpha=(.08+.34*f)*sin(pi*t);
+     const color=c<.48?'146,222,215':'255,192,155';
+     const len=r*(4+e*34)*(.2+t);
+     ctx.lineWidth=r*.82;
+     ctx.strokeStyle='rgba('+color+','+alpha*.43+')';
+     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.057*len,y-len);ctx.stroke();
+     ctx.beginPath();ctx.ellipse(x,y,r,r*1.4,.05,0,pi*2);ctx.fillStyle='rgba('+color+','+alpha+')';ctx.fill();
+   }
+ }
+ function rail(s){
+   const mobile=narrow.matches;
+   dot(w*(.83+.085*cos(.47*s)),h*.23,w*.39,'rgba(255,200,115,'+(.16+.065*sin(.72*s))+')');
+   // Pollen drifting through light over the platform.
+   for(const [a,b,c,d,e,f] of particles.slice(0,mobile?47:78)){
+     const t=(s*.034*(.5+d)+b)%1;
+     const x=w*t,y=h*(.07+a*.72)+14*sin(t*14+c*9)+sin(s*.8+f)*6;
+     const r=.5+1.6*c*c,alpha=sin(t*pi)*(.24+.27*sin(s*(.9+e)+a*23));
+     if(alpha<=0)continue;
+     if(r>1.53)dot(x,y,r*2.8,'rgba(255,218,145,'+alpha*.8+')');
+     ctx.fillStyle='rgba(255,236,183,'+alpha+')';
+     ctx.beginPath();ctx.ellipse(x,y,r,r*.67,s*.4+e,0,2*pi);ctx.fill();
+   }
+ }
+ function sea(s){
+   const mobile=narrow.matches;
+   const x0=w*(mobile?.828:.916),y0=h*(mobile?.47:.575);
+   dot(x0,h*(mobile?.34:.385),w*.34,'rgba(255,143,65,'+(.1+.048*sin(.78*s))+')');
+   for(const [a,b,c,d,e,f] of particles){
+     const x=x0+(.5-b)*w*(.16+.32*d)+sin(c*31+s*.47)*4;
+     const y=y0+h*d*.226+cos(s*.97+f*12)*1.8;
+     const v=Math.max(0,sin(s*(.8+2*c)+a*15))**4;
+     if(!v||x<0||x>w||Math.abs(x-w*(mobile?.68:.865))<w*(mobile?.16:.064))continue;
+     ctx.fillStyle='rgba(255,202,128,'+v*(.19+.43*e)+')';
+     ctx.fillRect(x,y,1+(3+8*d)*f,1+d*.85);
+   }
+   // A small flock glides out over the horizon, silhouettes fading in the haze.
+   const p=(s*.031+.08)%1;
+   for(let j=0;j<3;j++){
+     const x=w*(1.08-p*1.21)+j*18,y=h*(.242+.038*sin(s*.16))+j*6+6*cos(s*.43+j*.67);
+     const l=(mobile?6:9)*(1-j*.13),flap=sin(4.8*s+j)*.25+.24;
+     ctx.strokeStyle='rgba(29,25,22,'+Math.min(.66,sin(p*pi)*1.85)+')';
+     ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(x-l,y-l*flap);
+     ctx.quadraticCurveTo(x-l*.4,y-l*.37,x,y);ctx.quadraticCurveTo(x+l*.47,y-l*.47,x+l,y-l*flap*.85);ctx.stroke();
+   }
+ }
+ function draw(now){
+   frame=requestAnimationFrame(draw);
+   if(now-last<40)return;
+   const delta=last?Math.min(100,now-last):0;last=now;
+   elapsed+=delta*.001;fade=Math.min(1,fade+delta/940);
+   ctx.clearRect(0,0,w,h);ctx.globalAlpha=fade;
+   if(scene==='night')taxi(elapsed);
+   else if(scene==='train')rail(elapsed);
+   else sea(elapsed);
+ }
+ function activate(){
+   if(frame)cancelAnimationFrame(frame);
+   last=frame=0;
+   if(document.hidden||root.classList.contains('offscreen')||modal.open||document.body.classList.contains('still')){
+     ctx.clearRect(0,0,w,h);return;
+   }
+   size();frame=requestAnimationFrame(draw);
+ }
+ const watch=new MutationObserver(activate);
+ for(const [el,key] of [[document.body,'class'],[root,'class'],[modal,'open']])watch.observe(el,{attributeFilter:[key]});
+ window.addEventListener('resize',size,{passive:true});document.addEventListener('visibilitychange',activate);
+ window.MFWeather={cut(){scene=root.dataset.scene;fade=0;elapsed=0}};
+ activate();
+})();
 
 ;
 (() => {
@@ -7318,7 +8045,7 @@ function texture(){
 texture();
 function sceneText(){
  const [,name,caption]=scenes[scene];$('#sceneTitle').textContent=W(name);
- $('#sceneEN').textContent=t(caption,'SCENE 0'+(scene+1)+' / 03')
+ $('#sceneEN').textContent=t(caption,'SCENE 0'+(scene+1)+' / 03');mixText();
 }
 function setScene(n){
  if(n===scene)return;
@@ -7328,7 +8055,7 @@ function setScene(n){
  $$('[data-scene-index]').forEach((x,i)=>x.setAttribute('aria-pressed',i===n));
  sceneText();
  const burn=$('.burn');burn.classList.remove('cut');void burn.offsetWidth;burn.classList.add('cut');
- sound.scene(id);sound.cue('cut');
+ sound.scene(id);sound.cue('cut');window.MFWeather?.cut();
 }
 $$('[data-scene-index]').forEach((b,i)=>b.onclick=()=>setScene(i));
 let touch;
@@ -7337,12 +8064,46 @@ root.addEventListener('touchend',e=>{
  if(!touch)return;const end=e.changedTouches[0],dx=end.clientX-touch.clientX,dy=end.clientY-touch.clientY;
  if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))setScene((scene+(dx<0?1:2))%3);touch=null;
 },{passive:true});
-$('#sound').onclick=async()=>{
+const mixer=$('.mixer'),mixPanel=$('#mixPanel'),mixButton=$('#mixButton');
+function mixText(){
+ const names=[t('雨停之前','Before the Rain Ends'),t('下一站，夏天','Summer Local'),t('日落慢一拍','After the Sun')];
+ const captions=[t('电钢琴 · 雨打车窗','Soft keys · Window rain'),t('拨弦 · 车轮节拍','Plucked strings · Rails'),t('弦乐 · 潮汐','Strings · Waves')];
+ $('#trackTitle').textContent=names[scene];$('#trackMood').textContent=captions[scene];
+ $('#labelMusic').textContent=t('配乐','Music');$('#labelAmbience').textContent=t('环境','Scene');
+ $('#mixReset').textContent=t('还原','Reset');
+ $('#mixToggle').textContent=muted?t('播放','Play'):t('静音','Mute');
+ label(mixButton,t('调节配乐与环境音','Adjust music and ambience'));
+ $('#soundtext').textContent=t('原声','Sound');
+ label($('#sound'),muted?t('播放场景原声','Play soundtrack'):t('静音','Mute soundtrack'));
+}
+function setMixer(open){
+ mixPanel.hidden=!open;mixButton.setAttribute('aria-expanded',open);
+}
+mixButton.onclick=()=>{mixText();setMixer(mixPanel.hidden)};
+document.addEventListener('pointerdown',e=>{if(!mixer.contains(e.target))setMixer(false)});
+document.addEventListener('focusin',e=>{if(!mixer.contains(e.target))setMixer(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!mixPanel.hidden){setMixer(false);mixButton.focus()}});
+function levels(){
+ for(const k of ['music','ambience']){
+   const b=$('#'+k+'Volume'),n=sound.levels[k];
+   b.value=n;b.style.setProperty('--level',n+'%');b.nextElementSibling.value=n+'%';
+   b.oninput=()=>{sound.setMix(k,+b.value);levels()};
+ }
+}
+levels();
+$('#mixReset').onclick=()=>{sound.setMix('music',48);sound.setMix('ambience',54);levels()};
+let changingSound=false;
+async function toggleSound(){
+ if(changingSound)return;
+ changingSound=true;
+ if(muted&&!sound.levels.music&&!sound.levels.ambience)$('#mixReset').click();
  const b=$('#sound');b.disabled=true;
  if(muted){muted=!await sound.enable(scenes[scene][0]);if(muted)notice('当前浏览器未能播放声音，请再试一次')}
  else{sound.disable();muted=true}
- b.setAttribute('aria-pressed',!muted);label(b,muted?'开启环境音':'关闭环境音');b.disabled=false;
-};
+ b.setAttribute('aria-pressed',!muted);mixText();b.disabled=false;changingSound=false;
+ const other=$('[data-room="music"]');if(other){other.setAttribute('aria-pressed',!muted);other.textContent=muted?t('播放原声','Play score'):t('静音','Mute')}
+}
+$('#sound').onclick=$('#mixToggle').onclick=toggleSound;
 const motion=$('#motion');
 function updateMotion(){
  document.body.classList.toggle('still',!moving);
@@ -7524,7 +8285,7 @@ function masthead(){
  $('#archive .credits span').textContent=t('幕间 Moodframe','Moodframe');
  $('.intro .eyebrow').lastChild.nodeValue=t(' MOOD CINEMA',' MOOD CINEMA');
  $('#archive .eyebrow').lastChild.nodeValue=t(' FILM LIBRARY',' THE COLLECTION');
- sceneText();hint();updateMotion();label($('#sound'),muted?'开启环境音':'关闭环境音');
+ sceneText();hint();updateMotion();
  label(full,document.fullscreenElement?'退出全屏':'全屏');
 }
 let changing=false;
@@ -7657,7 +8418,7 @@ function ticket(f,pair=false){
  show('ticket',heading(pair?'我们的双人票':'今晚的电影票',pair?'SCREENING FOR TWO':'PRIVATE SCREENING')+
  '<div class="paper"><div class="stubtop">'+t('幕间　MOODFRAME','MOODFRAME')+'<span>'+(pair?'ADMIT TWO':'ADMIT ONE')+'</span></div><div class="ticketTitle">'+html(I.title(f))+'</div><div class="ticketEn">'+html(t(f.en,f.title))+'　/　'+f.year+'</div>'+
  '<div class="stubline"><div><small>日期</small>'+date+'</div><div><small>放映时间</small>'+schedule+'</div></div><div class="stubfoot"><div class="barcode"></div><span>'+id+'</span></div></div>'+
- '<p class="small">'+t('按现在开场估算，共 '+f.mins+' 分钟。观影纪念票，不作入场凭证。','Starting now · '+I.mins(f.mins)+'. Souvenir only, not valid for admission.')+'</p>'+cinema.whereButton(f)+'<div class="btnrow">'+act('close','完成')+act('download','保存票根','primary')+'</div>');
+ '<p class="small">'+t((pair?'按选定时间':'按现在开场')+'估算，共 '+f.mins+' 分钟。观影纪念票，不作入场凭证。',(pair?'Chosen showtime · ':'Starting now · ')+I.mins(f.mins)+'. Souvenir only, not valid for admission.')+'</p>'+cinema.whereButton(f)+'<div class="btnrow">'+act('close','完成')+act('download','保存票根','primary')+'</div>');
  ticketInfo={f,date,schedule,id,pair,start};if(!changing)sound.cue('print')
 }
 function download(){
@@ -7679,20 +8440,20 @@ function about(){
  if(I.en()){
    show('about',heading('About Moodframe','BEHIND THE SCREEN')+
      '<p>Pick from '+films.length+' films. Search for a title, a director, a genre or a mood in English or Chinese. The globe follows your browser language. Your choice stays on this device.</p>'+
-     '<p>Instant picks use a local intent classifier and a similarity model. Time limits and exclusions come first. For two people, each person has equal weight. Choose two phones to share an invitation or take turns on one screen. Live rooms sync picks and votes for two hours. Link exchanges use manual updates. Only share these links with your partner.</p>'+
+     '<p>Instant picks use a local intent classifier and a similarity model. Time limits and exclusions come first. For two people, each person has equal weight. Choose two phones to share an invitation or take turns on one screen. Live rooms last two hours. The host’s phone coordinates voting through TBMQ’s public demo relay. Keep both pages open. The relay carries encrypted messages. Link exchange is a manual fallback. Only share these links with your partner.</p>'+
      '<p>Chat lasts until you refresh. Your list and history stay in this browser. Qwen is an optional download. Its suggestions can be wrong. The taste report counts each film once and only sums watched minutes.</p>'+
      '<p>Mainland China links search Tencent Video, iQIYI and Youku. Hong Kong listings were checked on 14 December 2026. Availability and prices can change. Select a region in Where to watch.</p>'+
      '<p>Runtimes vary by cut. Themes and viewing notes are editorial. Poster rights belong to their owners. Course demonstration only.</p><a href="credits.html?lang=en" target="_blank" rel="noopener">Film and artwork credits</a>');return
  }
 
  show('about',heading('片库与推荐说明','ABOUT MOODFRAME')+
- '<p>幕间目前收录 '+films.length+' 部电影。点击「只看新增」可查看本次增加的 '+freshCount+' 部作品。片库支持繁简中文、英文片名、拼音和首字母搜索。选片时先检查时长和排除条件，再按心情、标签和导演排序。片单中的「猜你喜欢」会比较你收藏的电影和未看影片的共同特点。双人选片会优先考虑两人都喜欢的元素。两台手机可以用邀请链接加入同一房间，也可以在一台设备上轮流投票。两人选中同一部电影就能生成双人票。在线房间只同步本次偏好和投票，2 小时后失效。链接接力需要互发更新，链接里含本次的偏好和投票。点击地球图标跟随浏览器语言，也可手动选择中文或英文。</p><p>对话选片默认由本机的中英文意图分类器和筛选规则处理。可选的 Qwen 模型需要单独下载，只能从符合条件的影片中选片并写推荐语。生成内容可能有误。</p><p>情绪标签和观影提示来自编辑判断。片长会随版本略有不同。对话仅保留在当前页面，刷新后清空。收藏和观影记录保存在此浏览器。观影报告默认将想看和看过的影片去重，手选影片不会改变片单。</p><p>香港区片源资料于 2026 年 12 月 14 日参考 JustWatch 整理，平台筛选仅覆盖已有记录的影片。中国大陆提供腾讯视频、爱奇艺和优酷的片名及预告搜索入口。是否上架和播放条件以各平台为准。你可以在「在哪看」切换地区。</p><p>三个放映场景和三张专题封面由 ImageGen 创作。电影海报版权归各片方所有，仅用于课程演示与影片识别。标题使用 Noto Serif SC。</p><a href="credits.html?lang=zh" target="_blank" rel="noopener">查看片目与素材来源</a>');
+ '<p>幕间目前收录 '+films.length+' 部电影。点击「只看新增」可查看本次增加的 '+freshCount+' 部作品。片库支持繁简中文、英文片名、拼音和首字母搜索。选片时先检查时长和排除条件，再按心情、标签和导演排序。片单中的「猜你喜欢」会比较你收藏的电影和未看影片的共同特点。双人选片会优先考虑两人都喜欢的元素。两台手机可以用邀请链接加入同一房间，也可以在一台设备上轮流投票。两人选中同一部电影就能生成双人票。实时房间由发起人的手机合并投票。两人都请保持选片页打开。TBMQ 公共演示服务转发加密消息，2 小时后房间失效。链接接力需要互发更新，链接里含本次的偏好和投票。点击地球图标跟随浏览器语言，也可手动选择中文或英文。</p><p>对话选片默认由本机的中英文意图分类器和筛选规则处理。可选的 Qwen 模型需要单独下载，只能从符合条件的影片中选片并写推荐语。生成内容可能有误。</p><p>情绪标签和观影提示来自编辑判断。片长会随版本略有不同。对话仅保留在当前页面，刷新后清空。收藏和观影记录保存在此浏览器。观影报告默认将想看和看过的影片去重，手选影片不会改变片单。</p><p>香港区片源资料于 2026 年 12 月 14 日参考 JustWatch 整理，平台筛选仅覆盖已有记录的影片。中国大陆提供腾讯视频、爱奇艺和优酷的片名及预告搜索入口。是否上架和播放条件以各平台为准。你可以在「在哪看」切换地区。</p><p>三个放映场景和三张专题封面由 ImageGen 创作。电影海报版权归各片方所有，仅用于课程演示与影片识别。标题使用 Noto Serif SC。</p><a href="credits.html?lang=zh" target="_blank" rel="noopener">查看片目与素材来源</a>');
 }
 const report=window.MF.installReport({$,html,icon,act,heading,show,go,cover,notice,saved,watched,sound,dialog});
 const screening=window.MF.installScreening({$,html,icon,act,chip,cover,heading,show,go,back,goResults,showFilm,byId,watched,goals,exclusions,updateSaved,notice,sound,dialog,panel,preferences:()=>({...prefs})});
 $('#home').onclick=()=>screening.chat();
 const rooms=window.MF.installRooms({$,html,icon,cover,heading,show,go,back,showFilm,dialog,panel,notice,sound,goals,preferences:()=>({...prefs}),startLocal:screening.pair,
- makeTicket:(f,at)=>{ticketInfo={start:at?new Date(at):new Date()};go(()=>ticket(f,true))}});
+ toggleSound,isMuted:()=>muted,whereButton:cinema.whereButton,makeTicket:(f,at)=>{ticketInfo={start:at?new Date(at):new Date()};go(()=>ticket(f,true))}});
 $('#pair').onclick=()=>rooms.open();
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;

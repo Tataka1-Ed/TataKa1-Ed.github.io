@@ -9,8 +9,8 @@
 <link rel="icon" href="mark.svg">
 <link rel="preload" as="image" href="night.webp">
 <link rel="preload" as="font" type="font/ttf" href="display.ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=26b">
-<script defer src="collection.js?v=26b"></script>
+<link rel="stylesheet" href="style.css?v=27">
+<script defer src="collection.js?v=27"></script>
 </head>
 <body>
 <a href="#query" class="skip">直接选片</a>
@@ -22,7 +22,7 @@
    <img class="shot" src="train.webp" alt="">
    <img class="shot" src="coast.webp" alt="">
   </div>
-  <div class="spill"></div><div class="shade"></div><canvas id="grain" width="220" height="180"></canvas>
+  <canvas id="weather"></canvas><div class="spill"></div><div class="shade"></div><canvas id="grain" width="220" height="180"></canvas>
   <div class="burn"></div>
  </div>
  <header class="topline">
@@ -38,7 +38,14 @@
     <button data-lang="auto" type="button" aria-label="跟随浏览器语言"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button>
     <button data-lang="zh" type="button" lang="zh-CN" aria-label="中文">中</button><button data-lang="en" type="button" lang="en" aria-label="English">EN</button>
    </div>
-   <button id="sound" aria-label="开启环境音" title="开启环境音" aria-pressed="false"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="soundtext">环境音</span></button>
+   <div class="mixer"><button id="sound" aria-label="开启环境音" title="开启环境音" aria-pressed="false"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="soundtext">原声</span></button>
+   <button type="button" id="mixButton" aria-label="调整音量" aria-expanded="false" aria-controls="mixPanel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button>
+   <aside id="mixPanel" hidden>
+    <div class="mix-heading"><div><span class="micro">ORIGINAL SCORE</span><h3 id="trackTitle"></h3></div><button id="mixToggle" type="button"></button></div>
+    <label><span id="labelMusic"></span><input id="musicVolume" type="range" min="0" max="100" step="1" value="48"><output for="musicVolume"></output></label>
+    <label><span id="labelAmbience"></span><input id="ambienceVolume" type="range" min="0" max="100" step="1" value="54"><output for="ambienceVolume"></output></label>
+    <div class="mix-foot"><span id="trackMood"></span><button type="button" id="mixReset"></button></div>
+   </aside></div>
    <span class="rule"></span>
    <button id="motion" aria-label="暂停动效" title="暂停动效"><span data-icon="pause"></span></button>
    <button id="full" aria-label="全屏" title="全屏"><span data-icon="full"></span></button>
