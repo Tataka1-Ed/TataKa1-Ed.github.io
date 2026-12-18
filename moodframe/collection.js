@@ -7985,11 +7985,328 @@ var qrcode = function() {
 })();
 
 ;
+// The collections are editorial. They have no effect on preferences, history or pairing.
+(() => {
+ 'use strict';
+ const sets=[
+  {
+   label:['雨夜片单','Rainy nights'],title:['霓虹亮起以后','After the neon lights up'],tag:'CITY NIGHTS',
+   intro:['一扇起雾的车窗，八个还没睡的城市故事。','Eight stories for the hour when the last train has gone.'],
+   films:[
+    [18,'听着便利店门铃和一首反复播放的歌，在重庆大厦与中环之间等一场偶遇。','A bell above a shop door, one song on repeat and two chances to meet a stranger.'],
+    [20,'跟一辆摩托穿过夜里的香港，霓虹在广角镜头里被拉成长线。','Ride through Hong Kong after dark as a wide lens stretches neon across the frame.'],
+    [577,'隔着酒店的玻璃看东京。两个睡不着的人，在异乡聊到了天亮。','Look out over Tokyo from a hotel window with two strangers who cannot sleep.'],
+    [19,'雨落在窄巷的屋檐上，有些话在擦肩而过时才听得清。','Rain under the eaves, a narrow stairwell and all the things two neighbours leave unsaid.'],
+    [50,'从蓝色天桥走进台北的夜，听电子乐把回忆一遍遍送回来。','Follow the blue walkway into Taipei at night. A pulsing score keeps pulling us back.'],
+    [52,'如果喜欢车窗上的那层雨雾，试试在新宿御苑听完一场梅雨。','Trade the misted window for a garden shelter and listen to the Tokyo rain.'],
+    [195,'湿漉漉的街道、湖边的暗影，把一场追逐拍成了不断变色的夜景。','Wet streets and a dark lakeshore turn a manhunt into a shifting nocturnal landscape.'],
+    [498,'让窗外的霓虹延伸到未来，在一座几乎不停雨的城市里追问记忆从何而来。','Stay in the neon and rain, but move into a future where even memories are in doubt.']
+   ]
+  },
+  {
+   label:['列车片单','Train journeys'],title:['下一站，夏天','Next stop, summer'],tag:'IN TRANSIT',
+   intro:['有人在车厢里相遇，有人在月台上告别。','A chance encounter in a carriage. A goodbye on a platform.'],
+   films:[
+    [100,'在火车上聊得投机，就提前一站下车，跟两个陌生人走过一整夜的维也纳。','Two strangers step off a train and spend one long night walking through Vienna.'],
+    [243,'跟妙子坐上开往乡间的夜车，窗外的田野和童年的记忆慢慢叠在一起。','On a night train to the countryside, Taeko finds her childhood travelling with her.'],
+    [17,'列车晚点，雪落下来。一段铁路把等待和距离都拍得格外长。','A delayed train and falling snow make every minute of a long-distance romance tangible.'],
+    [224,'火车驶出隧道，矿村、台北和两个人渐行渐远的青春连成一线。','The view from a train links a mining village, Taipei and two lives drifting apart.'],
+    [59,'那列驶向水面的电车，适合想安静看着风景慢慢后退的晚上。','The quiet train crossing a flooded plain is for evenings when you want to watch the world recede.'],
+    [246,'跟着一只独自乘电车的猫下车，拐进陌生小巷，去一间山上的旧货店。','Follow a cat off a commuter train and through winding streets to a hilltop antique shop.'],
+    [63,'坐上横穿日本的列车，和铃芽一起寻找那些被遗忘的门。','Cross Japan by rail with Suzume in search of doors that everyone else has forgotten.'],
+    [289,'在小站下车，换上工作服。让夏天从林场里的一堂新手课开始。','Get off at a rural station and spend a summer learning the rhythms of a mountain forest.']
+   ]
+  },
+  {
+   label:['海岸片单','By the sea'],title:['海风吹到日落','Until the light fades'],tag:'BY THE SEA',
+   intro:['沿着海岸走，看看最后一束光落在谁身上。','Follow the coast and see who stays until the last light.'],
+   films:[
+    [65,'从镰仓的海边走回四姐妹的餐桌，把时间交给梅子酒和四季。','Walk from the Kamakura shore to the sisters’ table and mark the seasons in plum wine.'],
+    [592,'骑着小摩托去意大利海边，把一整个暑假装进一座小渔村。','A seaside village, a Vespa and two friends who want one summer of freedom.'],
+    [117,'只用几分钟，蹲到海鸟的高度，等一朵浪花打过来。','In just a few minutes, get down to a shorebird’s height and wait for the next wave.'],
+    [384,'在布列塔尼的沙滩散步、聊天。夏天还没结束，感情就有了好几种走向。','Long walks on Breton beaches give a summer romance several possible endings.'],
+    [420,'看一段海边度假的旧录像。长大以后再回望，同一个镜头有了新的意思。','Beach holiday footage takes on a different meaning when a daughter watches it years later.'],
+    [376,'把目光从海平线移到画布上。听海风和裙摆，留意每一次凝视。','Look from the horizon to the canvas and listen to the wind, the fabric and the pauses.'],
+    [387,'天色暗下去，就跟着潜水员沉入深蓝，听海面上的声音一点点消失。','As the light fades, sink into deep blue water until the sounds above disappear.'],
+    [426,'海风里有一首古老的歌，跟着兄妹俩走进爱尔兰的海豹传说。','Listen for an old song on the wind and follow two siblings into an Irish selkie tale.']
+   ]
+  }
+ ];
+ const mf=window.MF;
+ mf.reels=sets;
+ mf.installProjection=({root,panel,dialog,icon,getScene,select,isMoving,load,store})=>{
+   const $=s=>document.querySelector(s),I=window.MFI,t=I.t;
+   const frames=[...root.querySelectorAll('.shot')],tabs=[...root.querySelectorAll('[data-scene-index]')];
+   const stage=$('.hero'),strip=$('.filmstrip'),cycle=$('#cycle'),meter=cycle.querySelector('.elapsed'),edge=$('.splice');
+   const ease='cubic-bezier(.19,.8,.2,1)';
+   const names=()=>sets[getScene()];
+   const animate=(el,keys,duration,delay=0)=>isMoving()&&el?.animate?.(keys,{duration,delay,easing:ease,fill:'backwards'});
+   let running=load('autoReel',true)===true,played=0,shown=-1;
+   let screenDrag=null,filmDrag=null,dismissClick=0,handoff=null;
+   const period=22000;
+   function collection(k){
+     const s=sets[k];
+     return {name:()=>t(...s.title),description:()=>t(...s.intro),
+       movies:s.films.map(([id])=>mf.films[id]),reason:f=>t(...s.films.find(row=>row[0]===f.id).slice(1))};
+   }
+   function labels(){
+     const button=$('#sceneList');
+     $('#sceneLabel').textContent=t(...names().label);
+     button.title=t('查看这幕的八部电影','Explore eight films for this scene');
+     const on=running&&isMoving();
+     cycle.setAttribute('aria-pressed',on);
+     cycle.title=on?t('暂停自动切景','Pause slideshow'):t('自动切换场景','Play slideshow');
+     cycle.setAttribute('aria-label',cycle.title);
+     cycle.querySelector('span').outerHTML=icon(on?'pause':'play');
+     cycle.hidden=!isMoving();
+     strip.style.setProperty('--frame',getScene());
+   }
+   function pin(){
+     if(!running)return;
+     running=false;store('autoReel',false);played=0;meter.style.strokeDashoffset=100;labels();
+   }
+   cycle.onclick=()=>{
+     if(running)pin();
+     else{running=true;store('autoReel',true);played=0;labels()}
+   };
+   strip.onkeydown=e=>{
+     if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+     e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;
+     const n=(getScene()+d+3)%3;select(n,true,d);tabs[n].focus({preventScroll:true});
+   };
+   function tick(dt){
+     if(!running||!isMoving()||document.hidden||dialog.open||screenDrag||handoff||scrollY>root.clientHeight*.32||
+        !$('#mixPanel').hidden||root.querySelector('input:focus')||
+        (matchMedia('(hover:hover)').matches&&root.querySelector('.scenes:hover,#sceneList:hover')))return;
+     played+=dt;
+     const mark=Math.floor(played/period*1000);
+     if(mark!==shown){meter.style.strokeDashoffset=100-mark/10;shown=mark}
+     if(played>=period)select((getScene()+1)%3,false,1);
+   }
+   // The moving edge is a cut between two intact frames. It tracks the finger
+   // one-to-one on the way in, and completes from the release point.
+   const mask=(d,v)=>d>0?'inset(0 0 0 '+(100-100*v)+'%)':'inset(0 '+(100-100*v)+'% 0 0)';
+   const offset=(d,v)=>'translate3d('+(100*(d>0?1-v:v))+'%,0,0)';
+   function reset(){
+     handoff?.cancel();handoff=null;
+     edge.getAnimations?.().forEach(a=>a.cancel());
+     edge.style.cssText='';
+     frames.forEach((f,i)=>{
+       f.classList.toggle('on',i===getScene());f.classList.remove('exposing');
+       f.style.clipPath='';
+     });
+   }
+   function expose(n,d,v){
+     const pic=frames[n];pic.classList.add('exposing');pic.style.clipPath=mask(d,v);
+     edge.style.opacity=.65;edge.style.transform=offset(d,v);
+   }
+   function transition(old,n,d){
+     played=0;meter.style.strokeDashoffset=100;
+     if(!isMoving()||!edge.animate){reset();return}
+     const v=screenDrag?.value||0;
+     const pic=frames[n],duration=700-420*v;
+     expose(n,d,v);
+     const motion=pic.animate([{clipPath:mask(d,v)},{clipPath:mask(d,1)}],{duration,easing:'cubic-bezier(.35,.07,.12,1)',fill:'forwards'});
+     handoff=motion;
+     edge.animate([{opacity:v ? .62 : .03,transform:offset(d,v)},{opacity:.86,offset:.32},{opacity:0,transform:offset(d,1)}],
+       {duration,easing:'cubic-bezier(.35,.07,.12,1)',fill:'forwards'});
+     motion.onfinish=()=>{if(handoff===motion)reset()};
+     animate($('.scene-meta'),[{opacity:.2,transform:'translateY(9px)'},{opacity:1,transform:'none'}],510);
+     animate($('#sceneLabel'),[{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'none'}],430);
+     animate($('.burn'),[{opacity:0},{opacity:.52,offset:.4},{opacity:0}],duration);
+   }
+   function startScene(e){
+     if(!e.isPrimary||e.button>0||e.target.closest('a,button,input,label,form')||dialog.open)return;
+     if(handoff)reset();
+     screenDrag={id:e.pointerId,x:e.clientX,y:e.clientY,value:0,d:0};
+   }
+   function dragScene(e){
+     const a=screenDrag;if(!a||e.pointerId!==a.id)return;
+     const dx=e.clientX-a.x,dy=e.clientY-a.y;
+     if(!a.d){
+       if(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx)){screenDrag=null;return}
+       if(Math.abs(dx)<10||Math.abs(dy)*1.25>Math.abs(dx))return;
+       stage.setPointerCapture?.(a.id);a.d=dx<0?1:-1;
+     }
+     a.value=Math.max(0,Math.min(1,-dx*a.d/stage.clientWidth));
+     if(isMoving())expose((getScene()+a.d+3)%3,a.d,a.value);
+   }
+   function endScene(e){
+     const a=screenDrag;if(!a||a.id!==e.pointerId)return;
+     if(e.type==='pointerup'&&a.d&&a.value*stage.clientWidth>Math.min(stage.clientWidth*.17,92))select((getScene()+a.d+3)%3,true,a.d);
+     else reset();
+     screenDrag=null;
+   }
+   stage.addEventListener('pointerdown',startScene);
+   stage.addEventListener('pointermove',dragScene);
+   window.addEventListener('pointerup',endScene);
+   window.addEventListener('pointercancel',endScene);
+   window.addEventListener('blur',()=>{if(screenDrag){screenDrag=null;reset()}filmDrag=null});
+   root.addEventListener('pointerleave',()=>{root.style.removeProperty('--x');root.style.removeProperty('--y')});
+   function motion(){
+     labels();
+     if(!isMoving()){reset();document.getAnimations?.().forEach(a=>{
+       if(a instanceof Animation&&a.effect?.target?.closest?.('#projector,#archive,#modal')&&!a.animationName)a.cancel()
+     })}
+   }
+   function favorite(btn){
+     animate(btn?.querySelector('svg'),[{transform:'scale(.65)'},{transform:'scale(1.5) rotate(-10deg)',offset:.42},{transform:'scale(1)'}],420);
+     animate($('#savedNum'),[{transform:'translateY(5px)',opacity:0},{transform:'none',opacity:1}],320);
+   }
+   const observers=new WeakMap();
+   function tiles(list){
+     observers.get(list)?.disconnect();
+     if(!isMoving()||!window.IntersectionObserver)return;
+     const io=new IntersectionObserver(entries=>{
+       let j=0;
+       for(const entry of entries)if(entry.isIntersecting){
+         const item=entry.target;io.unobserve(item);
+         if(!item.matches(':focus-within'))animate(item,[{opacity:.16,transform:'translateY(24px) scale(.976)'},{opacity:1,transform:'none'}],500,(j++%6)*42);
+       }
+     },{rootMargin:'25px 0px 50px'});
+     observers.set(list,io);list.querySelectorAll('.tile').forEach(tile=>io.observe(tile));
+   }
+   function enlarge(box){
+      const poster=panel.querySelector('.featured .print');
+      if(!isMoving()||!box?.width||!poster||box.top>=innerHeight||box.bottom<0)return;
+      const target=poster.getBoundingClientRect();
+      if(!target.width)return;
+      const tx=box.left+box.width*.5-target.left-target.width*.5;
+      const ty=box.top+box.height*.5-target.top-target.height*.5;
+      animate(poster,[{transform:'translate('+tx+'px,'+ty+'px) scale('+box.width/target.width+')',opacity:.36},{transform:'none',opacity:1}],490);
+   }
+   function panelChange(type,previous,translating){
+     cleanup();filmDrag=null;
+     if(!isMoving()||translating||type===previous)return;
+     if(type==='film'||type==='ticket'||type==='chat')return;
+     animate(panel.querySelector('#panel-title'),[{transform:'translateY(10px)',opacity:0},{transform:'none',opacity:1}],350);
+   }
+   function advance(d){
+     const poster=panel.querySelector('.print'),copy=panel.querySelector('.copy');
+     animate(poster,[{transform:'translateX('+(d*25)+'%) rotate('+(d*3)+'deg)',opacity:.24},{transform:'none',opacity:1}],420);
+     for(const el of copy?.children||[]){
+       if(el.matches('.panel-head,.btnrow,.result-tools'))continue;
+       animate(el,[{opacity:0,transform:'translateX('+(d*19)+'px)'},{opacity:1,transform:'none'}],360,el.matches('h2,.english')?0:45);
+     }
+   }
+   // Scope horizontal shortcuts to a film with a real previous/next action.
+   const target=d=>panel.querySelector(d===1?'#swap':'#previous');
+   dialog.addEventListener('keydown',e=>{
+     if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||!target(1))return;
+     if(e.target.closest('input,select,textarea,[contenteditable]'))return;
+     e.preventDefault();target(e.key==='ArrowRight'?1:-1)?.click();
+   });
+   dialog.addEventListener('pointerdown',e=>{
+     filmDrag=null;
+     if(e.pointerType==='mouse'||!e.isPrimary||!target(1)||!e.target.closest('.result')||e.target.closest('a,button:not(.print),input'))return;
+     filmDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
+   });
+   dialog.addEventListener('pointermove',e=>{
+     const a=filmDrag;if(!a||a.id!==e.pointerId)return;
+     const dx=e.clientX-a.x,dy=e.clientY-a.y;
+     if(!a.held&&Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){filmDrag=null;return}
+     if(!a.held&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5){dialog.setPointerCapture?.(e.pointerId);a.held=true}
+     if(a.held&&isMoving())panel.querySelector('.featured').style.transform='translateX('+Math.max(-46,Math.min(46,dx*.31))+'px)';
+   });
+   function endFilm(e){
+     const a=filmDrag;if(!a||e.pointerId!==a.id)return;
+     filmDrag=null;
+     const el=panel.querySelector('.featured');if(!el||!a.held)return;
+     const start=el.style.transform;el.style.removeProperty('transform');
+     const dx=e.clientX-a.x,dy=e.clientY-a.y;
+     if(e.type==='pointerup'&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.25){
+       dismissClick=performance.now()+300;target(dx<0?1:-1)?.click();
+     }else if(start)animate(el,[{transform:start},{transform:'none'}],250);
+   }
+   dialog.addEventListener('click',e=>{
+     if(e.isTrusted&&performance.now()<dismissClick&&(e.target===dialog||e.target.closest('.featured'))){e.stopImmediatePropagation();e.preventDefault()}
+   },true);
+   dialog.addEventListener('pointerup',endFilm);
+   dialog.addEventListener('pointercancel',endFilm);
+   let cleanup=()=>{};
+   function arc(picks,open,updateSaved){
+     const track=$('.arc'),cards=[...track.children],marks=[...$('#marks').children],details=$('#focusFilm');
+     const limit=cards.length-1;
+     let step,chosen=-1,drag=null,clickBlock=0,frame=0;
+     function render(){
+       frame=0;
+       if(!track.isConnected||!step)return;
+       const pos=Math.max(0,Math.min(limit,track.scrollLeft/step)),i=Math.round(pos);
+       cards.forEach((b,j)=>{
+         const d=j-pos,v=Math.min(Math.abs(d),3);
+         b.style.setProperty('--scale',isMoving()?Math.max(.66,1-.175*v):1);
+         b.style.setProperty('--turn',isMoving()?Math.sign(d)*(-27*Math.min(1,v))+'deg':'0deg');
+         b.style.setProperty('--push',isMoving()?(-d*15)+'%':'0%');
+         b.style.setProperty('--light',1-v*.22);
+         b.style.zIndex=5-Math.round(v);
+       });
+       if(i===chosen)return;
+       chosen=i;picks.position=i;
+       const movie=picks.movies[i];
+       cards.forEach((card,j)=>{card.tabIndex=i===j?0:-1;card.setAttribute('aria-current',i===j);marks[j].classList.toggle('now',i===j)});
+       const title=document.createElement('h3'),meta=document.createElement('span'),reason=document.createElement('p');
+       title.textContent=I.title(movie);meta.textContent=I.format(movie);
+       reason.textContent=picks.reason(movie);
+       details.replaceChildren(title,meta,reason);
+       animate(details,[{opacity:.33,transform:'translateY(6px)'},{opacity:1,transform:'none'}],245);
+       $('#reelSave').dataset.save=movie.id;updateSaved();
+     }
+     function measure(){
+       if(!track.isConnected)return;
+       step=cards[1].offsetLeft-cards[0].offsetLeft;
+       track.scrollLeft=picks.position*step;render();
+     }
+     function seek(n){
+       track.scrollTo({left:step*((n+cards.length)%cards.length),behavior:isMoving()?'smooth':'instant'});
+     }
+     track.onscroll=()=>{if(!frame)frame=requestAnimationFrame(render)};
+     track.onkeydown=e=>{
+       if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+       e.preventDefault();
+       const n=e.key==='Home'?0:e.key==='End'?limit:(chosen+(e.key==='ArrowLeft'?limit:1))%cards.length;
+       cards[n].focus({preventScroll:true});seek(n);
+     };
+     cards.forEach((card,i)=>{
+       card.onclick=()=>{if(performance.now()>=clickBlock){if(i===chosen)open();else seek(i)}};
+       card.onfocus=()=>{if(card.matches(':focus-visible'))seek(i)};
+     });
+     track.ondragstart=e=>e.preventDefault();
+     track.onpointerdown=e=>{
+       if(e.button===0&&e.pointerType==='mouse')drag={x:e.clientX,pos:track.scrollLeft};
+     };
+     track.onpointermove=e=>{
+       if(!drag||!e.buttons)return;
+       const dx=drag.x-e.clientX;
+       if(!drag.moved&&Math.abs(dx)>6){drag.moved=true;track.setPointerCapture(e.pointerId);track.classList.add('grabbing')}
+       if(drag.moved)track.scrollLeft=drag.pos+dx;
+     };
+     track.onpointerup=track.onpointercancel=()=>{
+       if(drag?.moved){clickBlock=performance.now()+230;track.classList.remove('grabbing');seek(Math.round(track.scrollLeft/step))}
+       drag=null;
+     };
+     track.onpointerleave=()=>{if(!drag?.moved)drag=null};
+     panel.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>seek(chosen+Number(b.dataset.turn)));
+     $('#reelDetails').onclick=open;
+     measure();
+     const resize=new ResizeObserver(measure);resize.observe(track);
+     cleanup=()=>{resize.disconnect();cancelAnimationFrame(frame);cleanup=()=>{}};
+   }
+   dialog.addEventListener('close',()=>cleanup());
+   return {arc,motion,tick,transition,labels,reset,collection,pin,tiles,favorite,enlarge,advance,panel:panelChange,
+     subtitle:n=>sets[n].tag,dragging:()=>!!screenDrag?.d};
+ };
+})();
+
+
+;
 (() => {
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const I=window.MFI,{t,word:W}=I;
 const shapes={
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ rows:'<path d="M8 5h13M8 12h13M8 19h13M3 5h1m-1 7h1m-1 7h1"/>',
+ stack:'<path d="M6.5 6.5h15v13h-15zM3 16V3h15"/><path d="m12.2 10.4 4.3 2.6-4.3 2.6z" fill="currentColor" stroke="none"/>',
  report:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 16v-4m4.5 4V7m4.5 9V9.5"/>',
  display:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="m10 8 5 3-5 3z" fill="currentColor" stroke="none"/>',
  download:'<path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5"/>',
@@ -8034,7 +8351,9 @@ function notice(msg){
 }
 function label(button,t){button.setAttribute('aria-label',W(t));button.title=W(t)}
 const scenes=[['night','雨夜的士','MIDNIGHT TAXI'],['train','夏日列车','SUMMER RAIL'],['coast','落日海岸','LAST LIGHT']];
-let scene=0, muted=true, moving=!load('paused',matchMedia('(prefers-reduced-motion: reduce)').matches);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let scene=0, muted=true, moving=!reduce.matches&&!load('paused',false);
+const projection=window.MF.installProjection({root,dialog,panel,icon,getScene:()=>scene,select:setScene,isMoving:()=>moving,load,store});
 const grain=$('#grain'),ctx=grain.getContext('2d');
 function texture(){
  grain.width=900;grain.height=640;
@@ -8045,25 +8364,20 @@ function texture(){
 texture();
 function sceneText(){
  const [,name,caption]=scenes[scene];$('#sceneTitle').textContent=W(name);
- $('#sceneEN').textContent=t(caption,'SCENE 0'+(scene+1)+' / 03');mixText();
+ $('#sceneEN').textContent=t(caption,projection.subtitle(scene));mixText();projection.labels();
 }
-function setScene(n){
- if(n===scene)return;
- scene=n;const [id,title,en]=scenes[n];
+function setScene(n,manual=true,dir=0){
+ const old=scene;
+ if(manual)projection.pin();
+ if(n===old){projection.reset();return}
+ projection.reset();scene=n;const [id]=scenes[n];
  root.dataset.scene=id;
- $$('.shot').forEach((x,i)=>x.classList.toggle('on',i===n));
+ projection.transition(old,n,dir||Math.sign(n-old));
  $$('[data-scene-index]').forEach((x,i)=>x.setAttribute('aria-pressed',i===n));
  sceneText();
- const burn=$('.burn');burn.classList.remove('cut');void burn.offsetWidth;burn.classList.add('cut');
  sound.scene(id);sound.cue('cut');window.MFWeather?.cut();
 }
 $$('[data-scene-index]').forEach((b,i)=>b.onclick=()=>setScene(i));
-let touch;
-root.addEventListener('touchstart',e=>{touch=e.target.closest('button,a,input')?null:e.touches[0]},{passive:true});
-root.addEventListener('touchend',e=>{
- if(!touch)return;const end=e.changedTouches[0],dx=end.clientX-touch.clientX,dy=end.clientY-touch.clientY;
- if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))setScene((scene+(dx<0?1:2))%3);touch=null;
-},{passive:true});
 const mixer=$('.mixer'),mixPanel=$('#mixPanel'),mixButton=$('#mixButton');
 function mixText(){
  const names=[t('雨停之前','Before the Rain Ends'),t('下一站，夏天','Summer Local'),t('日落慢一拍','After the Sun')];
@@ -8107,8 +8421,9 @@ $('#sound').onclick=$('#mixToggle').onclick=toggleSound;
 const motion=$('#motion');
 function updateMotion(){
  document.body.classList.toggle('still',!moving);
- label(motion,moving?'暂停动效':'恢复动效');motion.innerHTML=icon(moving?'pause':'play')
+ projection.motion();label(motion,moving?'暂停动效':'恢复动效');motion.innerHTML=icon(moving?'pause':'play')
 }
+reduce.addEventListener('change',e=>{moving=!e.matches&&!load('paused',false);updateMotion()});
 motion.onclick=()=>{moving=!moving;updateMotion();store('paused',!moving)};updateMotion();
 const full=$('#full');
 if(!document.fullscreenEnabled)full.hidden=true;
@@ -8119,10 +8434,10 @@ const pad=n=>('0'+n).slice(-2);
 let elapsed=0,last=performance.now();
 setInterval(()=>{
  const now=performance.now();const dt=now-last;last=now;if(!moving||document.hidden||scrollY>=root.offsetHeight||dialog.open)return;elapsed+=Math.min(500,dt);
- const t=elapsed/1000;$('#clock').textContent=pad(Math.floor(t/60)%60)+':'+pad(Math.floor(t)%60)+':'+pad(Math.floor((t%1)*24));
+ const t=elapsed/1000;projection.tick(Math.min(500,dt));$('#clock').textContent=pad(Math.floor(t/60)%60)+':'+pad(Math.floor(t)%60)+':'+pad(Math.floor((t%1)*24));
 },1000/24);
 root.addEventListener('pointermove',e=>{
- if(!moving||e.pointerType!=='mouse')return;
+ if(!moving||e.pointerType!=='mouse'||projection.dragging())return;
  root.style.setProperty('--x',((.5-e.clientX/window.innerWidth)*18)+'px');
  root.style.setProperty('--y',((.5-e.clientY/window.innerHeight)*10)+'px')
 });
@@ -8136,21 +8451,24 @@ function updateSaved(){
  $('#savedNum').textContent=saved.size||'';
  $$('[data-save]').forEach(b=>{const f=byId(b.dataset.save),on=saved.has(f.id);b.setAttribute('aria-pressed',on);label(b,t((on?'取消收藏':'收藏')+'《'+f.title+'》',(on?'Unsave ':'Save ')+f.en));if(b.classList.contains('heart'))b.innerHTML=icon('heart')+t(on?'已收藏':'收藏',on?'Saved':'Save')})
 }
-function toggleSave(id){
+function toggleSave(id,button){
  const on=!saved.has(id); if(on)saved.add(id);else saved.delete(id);
  sound.cue('save');store('saved',[...saved]);updateSaved();
+ if(on)projection.favorite(button);
  if(panel.dataset.page==='list'&&listTab!=='watched')renderCollection();
  notice(on?t('《'+byId(id).title+'》已加入片单','Saved '+byId(id).en):'已从片单移除')
 }
 function shelfTile(f){
  const platform=$('#platform').value;
- return tile(f,false,false,platform?window.MF.sources.matchingProviders(f,platform).join(' · '):'')
+ return tile(f,false,false,platform?window.MF.sources.matchingProviders(f,platform).join(' · '):'',true)
 }
-function tile(f,seed=false,eager=false,service=''){
+function tile(f,seed=false,eager=false,service='',library=false){
+ const indexInfo=library?'<span class="index-meta"><span>'+html(I.director(f))+'</span><span>'+f.year+'</span><span>'+I.mins(f.mins)+'</span></span>':'';
+ const tags=library?'<span class="tile-tags">'+html(I.tags(f).slice(0,2).join(' · '))+'</span>':'';
  const badge=service?'<span class="shelf-source">'+html(service)+'</span>':'';
  const source=f.from!==undefined?'<span class="suggested">'+html(t('因为你收藏了《'+byId(f.from).title+'》','Because you saved '+byId(f.from).en))+'</span>':'';
  const seen=watched.has(f.id)?'<span class="seen">'+icon('check')+t('看过','Watched')+'</span>':'';
- return '<article class="tile"><button class="movie" data-action="'+(seed?'choose':'detail')+'" data-id="'+f.id+'"><span class="cover">'+cover(f,eager)+seen+'</span><strong>'+html(I.title(f))+'</strong><small>'+html(I.format(f))+'</small>'+source+badge+'</button>'+(seed?'':'<button class="iconbtn save" data-save="'+f.id+'">'+icon('heart')+'</button>')+'</article>'
+ return '<article class="tile"><button class="movie" data-action="'+(seed?'choose':'detail')+'" data-id="'+f.id+'"><span class="cover">'+cover(f,eager)+seen+tags+'</span><strong>'+html(I.title(f))+'</strong><small>'+html(I.format(f))+'</small>'+source+badge+indexInfo+'</button>'+(seed?'':'<button class="iconbtn save" data-save="'+f.id+'">'+icon('heart')+'</button>')+'</article>'
 }
 const chip=(text,a,v,active)=>act(a,html(W(text)),'option','data-value="'+html(v)+'" aria-pressed="'+!!active+'"');
 const lookup=$('#lookup'), batch=24, fields=['region','length','age','order','platform'];
@@ -8164,6 +8482,22 @@ const decades=[...new Set(films.map(f=>Math.floor(f.year/10)*10))].sort((a,b)=>b
 $('#size').textContent=films.length;
 
 const freshCount=films.filter(f=>f.id>=120).length;
+let rows=load('archiveRows',false)===true;
+function viewMode(){
+ $('#views').setAttribute('aria-label',t('片库布局','Library layout'));
+ label($('#viewGrid'),t('海报墙','Poster grid'));label($('#viewRows'),t('影片索引','Film index'));
+ $('#viewGrid').setAttribute('aria-pressed',!rows);$('#viewRows').setAttribute('aria-pressed',rows);
+ $('#library').classList.toggle('index-mode',rows);
+}
+for(const [id,value] of [['#viewGrid',false],['#viewRows',true]])$(id).onclick=()=>{
+ if(rows===value)return;rows=value;store('archiveRows',rows);viewMode();projection.tiles($('#library'));
+};
+const extra=$('#extraFilters'),tray=$('#filterTray');
+extra.onclick=()=>{
+ const opening=tray.hidden;
+ extra.setAttribute('aria-expanded',opening);tray.hidden=!opening;
+};
+tray.addEventListener('keydown',e=>{if(e.key==='Escape'){extra.click();extra.focus({preventScroll:true})}});
 
 $('#fresh').onclick=()=>{fresh=!fresh;archive()};
 $('#moreGenres').onclick=()=>{
@@ -8180,6 +8514,7 @@ function rebuildLibrary(){
  r.value=rv;a.value=av;
  $('#genres').innerHTML=['',...Object.keys(genres)].map(g=>chip(g||'全部','genre',g,g===genre)).join('');
  $('#moreGenres').textContent=W($('#genres').classList.contains('expanded')?'收起类型':'更多类型');
+ viewMode();$('#extraLabel').textContent=t('筛选','Filters');
  $('#fresh').innerHTML=W('只看新增')+' <b>'+freshCount+'</b>';
  $('#programs').innerHTML=programs.map(p=>act('program',
  '<img alt="" loading="lazy" src="'+p.id+'.webp"><span class="program-copy"><span class="program-en">'+t(p.en,'0'+(programs.indexOf(p)+1)+' / COLLECTION')+'</span><strong>'+W(p.name)+'</strong><span class="program-total">'+I.count(ordered.filter(p.accept).length)+'</span></span><span class="program-check">'+icon('check')+'</span>',
@@ -8205,6 +8540,8 @@ function archive(keep=false){
  if(theme)$('#removeProgram').innerHTML=W(theme.name)+icon('x');
  const filtered=!!(fresh||genre||program||opts.query||opts.region||opts.length||opts.age||opts.hide||opts.platform);
  $('#libCount').textContent=t(filtered?'找到 '+pool.length+' 部影片':'全部 '+films.length+' 部影片',filtered?I.count(pool.length):'All '+I.count(films.length));
+ const total=[fresh,opts.hide,...fields.map(k=>$('#'+k).selectedIndex>0)].filter(Boolean).length;
+ $('#extraTotal').hidden=!total;$('#extraTotal').textContent=total||'';
  $('#resetLib').hidden=!filtered&&opts.order==='featured';
  $('#surprise').disabled=!pool.length;
  const pages=Math.ceil(pool.length/batch);
@@ -8218,6 +8555,7 @@ function renderPage(index,scroll=false){
  $('#pageNumber').value=page;
  const start=page*batch;
  $('#library').innerHTML=pool.length?pool.slice(start,start+batch).map(shelfTile).join(''):'<div class="empty">没有符合这些条件的电影。'+act('clearSearch','清空筛选')+'</div>';
+ projection.tiles($('#library'));
  $('#libraryEnd').innerHTML=pages>1?
   act('prevPage','上一页','outline',page===0?'disabled':'')+
   '<small aria-live="polite">'+(page+1)+' / '+pages+'</small>'+
@@ -8260,10 +8598,11 @@ function heading(t,en){
 }
 function show(type,body,wide=false){
  sound.quietForPreview(type==='trailer');
+ const prior=panel.dataset.page;
  panel.dataset.page=type;dialog.classList.toggle('wide',wide);panel.innerHTML=body;I.paint(panel);
  if(!dialog.open){dialog.showModal();document.documentElement.classList.add('modal-open')}
  dialog.scrollTop=0;
- $('#panel-title')?.focus({preventScroll:true});updateSaved()
+ $('#panel-title')?.focus({preventScroll:true});updateSaved();projection.panel(type,prior,changing)
 }
 function go(fn,replace=false){
  if(currentPage&&!replace)historyStack.push({page:currentPage,scroll:dialog.scrollTop});
@@ -8279,7 +8618,7 @@ dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.g
 const goals={heal:'被治愈',laugh:'笑一笑',escape:'去远方',think:'动动脑',cry:'哭一场',inspire:'找回动力'};
 const exclusions={noHeavy:'避开沉重剧情',noRomance:'避开爱情主线',hideWatched:'隐藏看过的'};
 function masthead(){
- document.querySelector('h1').innerHTML=t('今晚，<br>想看什么<span>？</span>','What’s on<br><em>tonight</em><span>?</span>');
+ document.querySelector('h1').innerHTML=t('<b>今晚，</b><b>想看什么<span>？</span></b>','<b>What’s on</b><b><em>tonight</em><span>?</span></b>');
  $('meta[name=description]').content=t('从今晚的心情或一部难忘的电影出发，为自己选一场私人放映。','Pick a film by mood, time or a favourite title. Compare choices together or explore 600 films on your own.');
  const brand=$('.brand');brand.childNodes[1].nodeValue=t('幕间','Moodframe');
  $('#archive .credits span').textContent=t('幕间 Moodframe','Moodframe');
@@ -8323,14 +8662,15 @@ function request(){
  if(!text&&!prefs.goal)matches=shuffle(matches);
  sound.cue('cut');goResults(matches,text?'“'+text+'”':prefs.goal?goals[prefs.goal]:'随机放映',false,{text});
 }
-function goResults(matches,context,fromLibrary=false,origin=null){
- let n=0;
+function goResults(matches,context,fromLibrary=false,origin=null,initial=0){
+ let n=initial;
  function render(){
   const displayContext=typeof context==='function'?context():W(context);
   if(!matches.length){show('none',heading('暂时没找到合适的电影','NO MATCH')+'<p class="chosen">'+html(displayContext)+'</p><p>这次没有匹配的影片。试试更短的关键词，比如「港片」或「想笑一笑」，也可以放宽时长和内容偏好。</p><div class="btnrow">'+act('relax','重置偏好')+act('edit','重新选片','primary')+'</div>'+act('startTalk',icon('talk')+'聊聊再选','try-talk'));return}
+  if(origin?.picks)origin.picks.position=n;
   showFilm(matches[n],displayContext,n,matches.length,fromLibrary,origin);
   const step=direction=>{
-   const hide=fromLibrary?$('#hide').checked:prefs.hideWatched;
+   const hide=origin?.picks?false:fromLibrary?$('#hide').checked:prefs.hideWatched;
    if(hide){
     const active=matches[n];
     const candidates=matches.filter(f=>!watched.has(f.id));
@@ -8339,7 +8679,7 @@ function goResults(matches,context,fromLibrary=false,origin=null){
     else n=candidates.indexOf(active);
     matches=candidates;
    }
-   n=(n+direction+matches.length)%matches.length;sound.cue('cut');render()
+   n=(n+direction+matches.length)%matches.length;sound.cue('cut');render();projection.advance(direction)
   };
   const swap=$('#swap');
   if(swap){swap.onclick=()=>step(1);$('#previous').onclick=()=>step(-1)}
@@ -8372,15 +8712,25 @@ function showFilm(f,context='',n=0,count=0,fromLibrary=false,origin=null){
  '<div class="english">'+html(t(f.en,f.title))+'</div><div class="meta"><span>'+html(I.format(f))+'</span><i></i><span>'+html(I.director(f))+'</span></div>'+
  '<div class="timing">'+(context&&!pair?'<span class="chosen">'+html(context)+'</span>':'<span class="chosen">'+I.tags(f).map(html).join(' · ')+'</span>')+'<span class="ends" data-runtime="'+f.mins+'">'+finishTime(f.mins)+'</span></div>'+
  strip+'<p class="synopsis">'+html(I.synopsis(f))+'</p>'+
- (pair?'':'<p class="why">'+html(I.reason(f))+'</p>')+'<div class="small warn">'+t('观影提示　','Heads up · ')+html(I.warning(f))+'</div>'+
+ (pair?'':'<p class="why">'+html(origin?.picks?.reason(f)||I.reason(f))+'</p>')+'<div class="small warn">'+t('观影提示　','Heads up · ')+html(I.warning(f))+'</div>'+
  '<div class="result-tools"><button class="heart" data-save="'+f.id+'"></button>'+
  act('watched',icon('check')+(watched.has(f.id)?'已看过':'标记看过'),'watch','data-id="'+f.id+'" aria-pressed="'+watched.has(f.id)+'"')+
  cinema.whereButton(f)+act('choose','找相似影片','ref','data-id="'+f.id+'"')+talk+
  '</div><div class="btnrow">'+
- (count>1?'<button id="previous" class="outline" aria-label="上一部" title="上一部">'+icon('back')+'</button><button id="swap" class="outline">'+icon('swap')+'换一部</button>':fromLibrary?act('close','返回片库'):pair?(canPrint?act('back',t('返回比较','Back to picks')):''):count?act('edit','重新选片'):'')+
+ (count>1?'<button id="previous" aria-keyshortcuts="ArrowLeft" class="outline" aria-label="上一部" title="上一部">'+icon('back')+'</button><button id="swap" aria-keyshortcuts="ArrowRight" class="outline">'+icon('swap')+'换一部</button>':fromLibrary?act('close','返回片库'):pair?(canPrint?act('back',t('返回比较','Back to picks')):''):count?act('edit','重新选片'):'')+
  (pair&&!canPrint?act('back',icon('pair')+t('返回投票','Back to vote'),'primary'):act('ticket',icon('ticket')+(pair?'生成双人票':'今晚就看它'),'primary','data-id="'+f.id+'" data-pair="'+pair+'"'))+
  '</div></div></div>';
  show('film',body,true);
+ const result=panel.querySelector('.result'),copy=result.querySelector('.copy');
+ result.prepend(copy.querySelector('.panel-head'));
+ const face=document.createElement('div');face.className='identity';
+ for(const k of ['h2','.english','.meta'])face.append(copy.querySelector(k));
+ copy.prepend(face);
+ face.querySelector('h2').focus({preventScroll:true});
+ if(count>1){
+  const cue=document.createElement('span');cue.className='swipe-cue';cue.textContent=t('左右滑动换片','Swipe to browse');
+  result.querySelector('.panel-head').append(cue)
+ }
  if($('#discuss'))$('#discuss').onclick=()=>screening.discuss(f,origin?.text)
 }
 setInterval(()=>{
@@ -8416,7 +8766,7 @@ function ticket(f,pair=false){
  const schedule=time(start)+' – '+time(end)+(start.toDateString()===end.toDateString()?'':' (+1)');
  const id=(pair?'MF2-':'MF-')+date.replaceAll('.','').slice(2)+'-'+String(f.id+1).padStart(3,'0')+pad(start.getHours())+pad(start.getMinutes());
  show('ticket',heading(pair?'我们的双人票':'今晚的电影票',pair?'SCREENING FOR TWO':'PRIVATE SCREENING')+
- '<div class="paper"><div class="stubtop">'+t('幕间　MOODFRAME','MOODFRAME')+'<span>'+(pair?'ADMIT TWO':'ADMIT ONE')+'</span></div><div class="ticketTitle">'+html(I.title(f))+'</div><div class="ticketEn">'+html(t(f.en,f.title))+'　/　'+f.year+'</div>'+
+ '<div class="paper"><div class="stubtop">'+t('幕间　MOODFRAME','MOODFRAME')+'<span>'+(pair?'ADMIT TWO':'ADMIT ONE')+'</span></div><div class="ticketFace"><div class="ticketArt">'+cover(f,true)+'</div><div><div class="ticketTitle">'+html(I.title(f))+'</div><div class="ticketEn">'+html(t(f.en,f.title))+'</div><div class="ticketMins">'+f.year+' · '+I.mins(f.mins)+'</div></div></div>'+
  '<div class="stubline"><div><small>日期</small>'+date+'</div><div><small>放映时间</small>'+schedule+'</div></div><div class="stubfoot"><div class="barcode"></div><span>'+id+'</span></div></div>'+
  '<p class="small">'+t((pair?'按选定时间':'按现在开场')+'估算，共 '+f.mins+' 分钟。观影纪念票，不作入场凭证。',(pair?'Chosen showtime · ':'Starting now · ')+I.mins(f.mins)+'. Souvenir only, not valid for admission.')+'</p>'+cinema.whereButton(f)+'<div class="btnrow">'+act('close','完成')+act('download','保存票根','primary')+'</div>');
  ticketInfo={f,date,schedule,id,pair,start};if(!changing)sound.cue('print')
@@ -8426,14 +8776,45 @@ function download(){
  const cv=document.createElement('canvas');cv.width=1200;cv.height=780;
  const c=cv.getContext('2d');c.fillStyle='#10211e';c.fillRect(0,0,1200,780);c.fillStyle='#f2e5ca';c.fillRect(50,50,1100,680);
  function line(text,x,y,font,color='#152420',align='left',width=950){c.fillStyle=color;c.textAlign=align;c.font=font;c.fillText(text,x,y,width)}
- line('幕间    M O O D F R A M E',110,145,'bold 34px sans-serif','#b04425');
- line(pair?'ADMIT TWO':'ADMIT ONE',1090,145,'30px monospace','#b04425','right');
- line(I.title(f),110,300,'bold 100px "Songti SC",serif');line(t(f.en,f.title)+'  /  '+f.year,110,365,'italic 40px Georgia,serif');
- line(date,110,500,'42px monospace');line(schedule+'   ·   '+f.mins+' MIN',1090,500,'38px monospace','#152420','right');
+ // File URLs may taint a canvas. Keep the printed edition available offline.
+ const art=$('.ticketArt img');
+ const photo=location.protocol!=='file:'&&art?.complete&&art.naturalWidth>0;
+ const red='#a8391f',ink='#152420';
+ c.fillStyle=red;c.fillRect(50,50,1100,12);
+ line('幕间    M O O D F R A M E',110,140,'bold 34px sans-serif','#b04425');
+ c.save();c.translate(977,120);c.rotate(-.055);c.strokeStyle=red;c.lineWidth=4;c.strokeRect(-112,-31,224,62);
+ line(pair?'ADMIT TWO':'ADMIT ONE',0,11,'bold 32px monospace',red,'center');c.restore();
+ const x=photo?335:110;
+ if(photo){
+   const scale=Math.max(190/art.naturalWidth,285/art.naturalHeight);
+   const w=190/scale,h=285/scale;
+   c.drawImage(art,(art.naturalWidth-w)/2,(art.naturalHeight-h)/2,w,h,110,163,190,285);
+ }
+ const name=I.title(f),font='bold 86px "Songti SC",Georgia,serif';
+ c.font=font;
+ const width=1090-x;
+ const size=Math.max(43,Math.min(86,Math.floor(86*width/c.measureText(name).width)));
+ const parts=name.split(' ');let split=0;
+ if(parts.length>1&&c.measureText(name).width>width*1.48){
+   let best=Infinity;
+   for(let i=1;i<parts.length;i++){
+     const longest=Math.max(c.measureText(parts.slice(0,i).join(' ')).width,c.measureText(parts.slice(i).join(' ')).width);
+     if(longest<best){best=longest;split=i}
+   }
+ }
+ if(split){
+   line(parts.slice(0,split).join(' '),x,260,font.replace('86','56'),ink,'left',width);
+   line(parts.slice(split).join(' '),x,324,font.replace('86','56'),ink,'left',width);
+ }else line(name,x,309,font.replace('86',String(size)),ink,'left',width);
+ line(t(f.en,f.title)+'  /  '+f.year,x,389,'italic 39px Georgia,serif',ink,'left',width);
+ line(date,110,514,'bold 35px monospace',ink,'left',255);
+ line(schedule,596,514,'35px monospace',ink,'center',397);
+ line(f.mins+' MIN',1090,514,'bold 35px monospace',red,'right',215);
  c.setLineDash([10,10]);c.strokeStyle='#83745a';c.lineWidth=2;c.beginPath();c.moveTo(50,562);c.lineTo(1150,562);c.stroke();
  for(const x of [50,1150]){c.fillStyle='#10211e';c.beginPath();c.arc(x,562,25,0,Math.PI*2);c.fill()}
  for(let x=110;x<545;){const width=2+(x*13%11);c.fillRect(x,610,width,62);x+=width+4+(x%5)}
- line(id,1090,650,'34px monospace','#152420','right');
+ line(id,1090,641,'34px monospace',ink,'right');
+ line(t('观影纪念票 · 不作入场凭证','SOUVENIR · NOT VALID FOR ADMISSION'),1090,685,'22px monospace','#776249','right',435);
  const link=document.createElement('a');link.download=t(pair?'幕间双人票-':'幕间-','Moodframe-')+I.title(f)+'-'+date+'.png';link.href=cv.toDataURL();link.click();
 }
 function about(){
@@ -8457,7 +8838,7 @@ const rooms=window.MF.installRooms({$,html,icon,cover,heading,show,go,back,showF
 $('#pair').onclick=()=>rooms.open();
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.hasAttribute('data-save')){toggleSave(+b.dataset.save);return}
+ if(b.hasAttribute('data-save')){toggleSave(+b.dataset.save,b);return}
  const {action:a,value:v,id,trait}=b.dataset;
  const f=byId(id);
  switch(a){
@@ -8465,7 +8846,9 @@ document.addEventListener('click',e=>{
   case 'back':back();break;
   case 'detail':{
    const film=b.closest('#listBody')?taste.find(t=>t.id===f.id)||f:f;
-   go(()=>showFilm(film));break
+   const anchor=b.querySelector('.cover');
+   const box=anchor?.getBoundingClientRect();
+   go(()=>showFilm(film));projection.enlarge(box);break
   }
   case 'choose':go(()=>choose(f));break;
   case 'trait':{
@@ -8504,5 +8887,29 @@ document.addEventListener('click',e=>{
   case 'about':go(about);break;
  }
 });
-rooms.openLink();
+$('#sceneList').onclick=()=>{
+ const picks=projection.collection(scene);picks.position=3;
+ function list(){
+   const cards=picks.movies.map((f,i)=>'<button class="frame-card" data-i="'+i+'" aria-label="'+html(I.title(f))+'">'+cover(f,true)+'</button>').join('');
+   const body=heading(picks.name(),t('场景片单','SCENE COLLECTION'))+'<section class="marquee" data-season="'+scenes[scene][0]+'"><p class="reel-sub">'+html(picks.description())+'</p>'+
+   '<div class="arc" role="group" aria-label="'+t('横向滑动浏览电影','Scroll through the films')+'">'+cards+'</div>'+
+   '<div class="dial"><button class="iconbtn" data-turn="-1" aria-label="'+t('上一部','Previous film')+'">'+icon('back')+'</button>'+
+   '<div id="marks" aria-hidden="true">'+'<i></i>'.repeat(picks.movies.length)+'</div>'+
+   '<button class="iconbtn" data-turn="1" aria-label="'+t('下一部','Next film')+'">'+icon('back')+'</button></div>'+
+   '<div id="focusFilm" aria-live="polite"></div><div class="reel-actions"><button class="iconbtn" id="reelSave">'+icon('heart')+'</button>'+
+   '<button class="primary" id="reelDetails">'+t('查看影片','Film details')+'</button></div></section>';
+   show('reel',body,true);
+   projection.arc(picks,()=>{sound.cue('cut');goResults(picks.movies,picks.name,false,{picks},picks.position)},updateSaved)
+ }
+ go(list)
+};
+function sceneLink(){
+ const index=['#rain','#train','#coast'].indexOf(location.hash);
+ if(index<0)return false;
+ setScene(index,false);$('#sceneList').click();
+ try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+ return true
+}
+window.addEventListener('hashchange',sceneLink);
+if(!sceneLink())rooms.openLink();
 })();
