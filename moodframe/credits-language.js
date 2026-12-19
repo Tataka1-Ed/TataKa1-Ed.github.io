@@ -69,7 +69,7 @@
  }
  function apply(){
    document.documentElement.lang=en()?'en':'zh-CN';
-   document.title=t('幕间 Moodframe · 今晚，想看什么？','Moodframe · What’s on tonight?');
+   document.title=t('幕间 Moodframe · 今晚，看哪一部？','Moodframe · What fits tonight?');
    for(const fn of bindings)fn();
    for(const b of document.querySelectorAll('[data-lang]')){
      const k=b.dataset.lang;b.setAttribute('aria-pressed',k===choice);b.classList.toggle('detected',choice==='auto'&&k===active);

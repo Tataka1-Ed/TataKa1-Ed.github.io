@@ -744,7 +744,7 @@ if(window.MF_KEYS){
  }
  function apply(){
    document.documentElement.lang=en()?'en':'zh-CN';
-   document.title=t('幕间 Moodframe · 今晚，想看什么？','Moodframe · What’s on tonight?');
+   document.title=t('幕间 Moodframe · 今晚，看哪一部？','Moodframe · What fits tonight?');
    for(const fn of bindings)fn();
    for(const b of document.querySelectorAll('[data-lang]')){
      const k=b.dataset.lang;b.setAttribute('aria-pressed',k===choice);b.classList.toggle('detected',choice==='auto'&&k===active);
@@ -1660,7 +1660,7 @@ window.MF_EN = [
     const quoted = raw.match(/《([^》]+)》/);
     const fullTerm = quoted ? key(quoted[1]) : exactNames.has(plain) ? plain : short;
     const exact = exactNames.get(fullTerm) ?? -1;
-    const similar = !exactNames.has(plain) && /类似|相似|同款|一样|很像|同样|这种风格|这种感觉|相近|风格像|喜欢|我爱/.test(raw);
+    const similar = !exactNames.has(plain) && /像《|》(?:那样|这样的|那种|这种|那般|风格)|类似|相似|同款|一样|很像|同样|这种风格|这种感觉|相近|风格像|喜欢|我爱/.test(raw);
     const mention = exact>=0 ? {i:exact,t:fullTerm} : titleIndex.find(({t,pattern})=>{
       if(t==='功夫' && /功夫(?:片|电影)/.test(short))return false;
       if(pattern)return pattern.test(short);
@@ -1672,8 +1672,9 @@ window.MF_EN = [
       return i>0 && forbidden.test(plain.slice(0,i));
     };
     const skipTitle = mention && negativeMention(mention.t) ? related : null;
-    const seed = similar && related >= 0 && skipTitle===null ? related : null;
-    const title = !similar && related >= 0 && skipTitle===null ? related : null;
+    const likeTitle=similar || (mention && plain.includes('像'+mention.t));
+    const seed = likeTitle && related >= 0 && skipTitle===null ? related : null;
+    const title = !likeTitle && related >= 0 && skipTitle===null ? related : null;
     // Preserve boundaries around a Latin-script director name in English sentences.
     const creditText=short.replace(/^(?:(?:showme|recommend|find|iwant|some|a)?(?:films?|movies?)(?:directed)?by|directedby)/,'')
       .replace(/(?:s?films?|s?movies?)$/,'');
@@ -1722,11 +1723,22 @@ window.MF_EN = [
     });
     // 分开处理每一个偏好，如“不想哭，想笑”保留笑。
     const words = {...limits, ...styles};
+    // Carry negation through a list of recognised constraints, but stop at a new clause.
+    const terms=new RegExp('(?:'+Object.values(words).map(re=>re.source).join('|')+')(?:片|电影)?\\s*(?:和|以及|跟|及|或者?|、|and\\b|or\\b)\\s*$','i');
+    function negativeList(prefix){
+      for(let i=0;i<12;i++){
+        if(forbidden.test(prefix))return true;
+        const prev=prefix.replace(terms,'').trimEnd();
+        if(prev===prefix)break;
+        prefix=prev;
+      }
+      return false;
+    }
     for (const [name, pattern] of Object.entries(words)) {
       for (const hit of clean.matchAll(new RegExp(pattern.source,'g'))) {
         const prefix = clean.slice(0, hit.index).trimEnd();
         const suffix = clean.slice(hit.index + hit[0].length);
-        if (forbidden.test(prefix) || /^(?:片|的)?(?:就算了|除外|不要|不看|免了)/.test(suffix)) {
+        if (negativeList(prefix) || /^(?:片|的)?(?:就算了|除外|不要|不看|免了)/.test(suffix)) {
           denied.add(name);
         } else if (Object.hasOwn(styles, name)) desired.add(name);
       }
@@ -1737,6 +1749,7 @@ window.MF_EN = [
       desired.delete(word);
       clean = clean.replace(new RegExp(words[word].source,'g'),' ');
     }
+    if(/或|还是|\bor\b/.test(clean)&&[...desired].filter(k=>allRegions.includes(k)).length>1)parsed.regionEither=true;
     const first = dictionary => Object.keys(dictionary).find(k=>{
       const hit = clean.match(dictionary[k]);
       return hit && !forbidden.test(clean.slice(0,hit.index).trimEnd());
@@ -1789,7 +1802,8 @@ window.MF_EN = [
     const trait = like?.traits.includes(options.trait) ? options.trait : null;
     const direct = title != null && !like;
     const requested = [...desired];
-    const required = requested.filter(k => hardStyles.includes(k));
+    const anyRegion=parsed.regionEither?requested.filter(k=>allRegions.includes(k)):[];
+    const required = requested.filter(k => hardStyles.includes(k)&&!anyRegion.includes(k));
     const avoided = [...denied];
     const raw = key(options.text);
     // 识别不了自由描述时，只尝试查找片名、导演或标签。
@@ -1802,7 +1816,7 @@ window.MF_EN = [
           (noHeavy && f.heavy) || (noRomance && f.romance) ||
           (goal && !f.goals.includes(goal)) || (director && !f.director.includes(director)) ||
           (direct && f.id!==title) || avoided.some(k=>matches(f,k)) ||
-          required.some(k=>!matches(f,k))) continue;
+          (anyRegion.length&&!anyRegion.includes(f.region)) || required.some(k=>!matches(f,k))) continue;
       if (lookup && ![...titles[f.id],f.director,...f.tags,...f.traits].some(v=>key(v).includes(raw))) continue;
       const common = like ? like.traits.filter(t=>f.traits.includes(t)&&(!allRegions.includes(t)||t===trait)) : [];
       const sameDirector = like && f.director===like.director;
@@ -1846,7 +1860,18 @@ window.MF_EN = [
     }
     return results.sort((a,b)=>b.score-a.score || a.film.id-b.film.id).map(x=>x.film);
   }
-  window.MF = {films,parse,rank,key,titles,allRegions,normalize,detect};
+  // Offer the smallest possible change, without altering the search or weakening exclusions.
+  function nextRuntime(options){
+    const query=detect(options.text);
+    const limit=Math.min(query.parsed.max??Infinity,Number(options.max||Infinity));
+    if(!Number.isFinite(limit))return null;
+    delete query.parsed.max;
+    const eligible=rank({...options,query,max:''});
+    const mins=Math.min(...eligible.map(f=>f.mins));
+    if(!Number.isFinite(mins)||mins<=limit)return null;
+    return {limit,mins,items:eligible.filter(f=>f.mins===mins)};
+  }
+  window.MF = {films,parse,rank,nextRuntime,key,titles,allRegions,normalize,detect};
 })();
 
 ;
@@ -2346,6 +2371,7 @@ window.MF_EN = [
    if(request.skipDirector){q.skipDirector=request.skipDirector;if(q.director===q.skipDirector)q.director=null}
    if(clearYears||r.fromYear!=null||r.toYear!=null){delete p.toYear;delete p.fromYear}
    if(anyPlace||[...request.desired].some(t=>regions.has(t))){
+     delete p.regionEither;
      for(const region of regions)q.desired.delete(region);
      if(!request.director)q.director=null;
    }
@@ -2993,12 +3019,120 @@ window.MF_EN = [
 })();
 
 ;
+// Two seats share one shortlist. This module only renders existing, eligible
+// candidates. A recommendation never records or changes a person's vote.
+(()=>{
+ 'use strict';
+ const mf=window.MF,I=window.MFI,{t,word:W}=I;
+ const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const name=i=>i?'B':'A';
+ const sigils={heal:'moon',laugh:'sun',escape:'plane',think:'search',cry:'drop',inspire:'spark'};
+ function balance(items,votes){
+   if(votes.some(v=>v==null)||votes[0]===votes[1])return null;
+   const choices=items.filter(f=>votes.includes(f.id));
+   if(choices.length!==2)return null;
+   const floor=f=>Math.min(...f.fit.map(x=>x.score));
+   const [a,b]=choices.sort((a,b)=>floor(b)-floor(a)||a.mins-b.mins||a.id-b.id);
+   if(floor(a)>floor(b))return {film:a,rule:'balance'};
+   if(a.mins<b.mins)return {film:a,rule:'time',minutes:b.mins-a.mins};
+   const third=items.find(f=>!votes.includes(f.id));
+   return third?{film:third,rule:'third'}:null;
+ }
+ function reason(f,i,p,goals){
+   const x=f.fit[i];
+   if(p.open)return t('随心选','Open to anything');
+   const parts=[];
+   if(p.goal)parts.push((x.goal?'':t('较少','Less '))+W(goals[p.goal]));
+   if(p.like!=null)parts.push(x.same?t('同一导演','Same director'):x.link?W(x.link):t('不同风格','Different style'));
+   return parts.join(' · ');
+ }
+ function chairs(filled,scene='coast',win=false){
+   return '<div class="theatre '+(win?'encore':'')+'" data-back="'+scene+'" aria-hidden="true">'+
+     '<div class="footlight"></div><div class="chairs">'+[0,1].map(i=>
+      '<i class="velvet '+(filled[i]?'occupied':'vacant')+'"><b>'+name(i)+'</b><em></em><u></u></i>').join('')+'</div></div>'
+ }
+ function advice(items,votes){
+   const idea=balance(items,votes);
+   if(!idea)return '';
+   const f=idea.film,title=esc(I.title(f));
+   const text=idea.rule==='balance'?t('两部里，它更照顾偏好匹配较少的那一方。','Of the two, it’s a better fit for the less well-matched viewer.'):
+    idea.rule==='time'?t('两部的最低匹配度相同，这部短 '+idea.minutes+' 分钟。','Same lower match score, '+idea.minutes+' minutes shorter.'):
+    t('两部同样合适，时长也相同。看看第三部？','Same fit and runtime. How about the third film?');
+   return '<button class="tie" data-focusfilm="'+f.id+'"><span>'+t('折中建议','Tie-breaker')+'</span><strong>'+title+'</strong><small>'+text+'</small></button>';
+ }
+ function finish(mins){
+   const now=new Date(),end=new Date(now.getTime()+60000*mins);
+   const hour=String(end.getHours()).padStart(2,'0')+':'+String(end.getMinutes()).padStart(2,'0');
+   const day=now.toDateString()!==end.toDateString();
+   return t('现在开始，'+(day?'次日 ':'')+hour+' 散场','Start now · Ends '+hour+(day?' tomorrow':''));
+ }
+ function preview({items,people,goals,active,remote}){
+   const f=items.find(f=>f.id===active)||items[0];
+   const attr=remote?'data-room="view" data-rv="'+f.id+'"':'data-action="pairView" data-id="'+f.id+'"';
+   return '<section class="featurette" aria-live="polite"><div class="filmName"><h3>'+esc(I.title(f))+'</h3><button '+attr+'>'+t('详情','Details')+'</button></div>'+
+    '<small>'+esc(I.format(f))+' · '+finish(f.mins)+'</small><p>'+esc(I.synopsis(f))+'</p>'+
+    '<div class="fits">'+people.map((p,i)=>'<div><b>'+name(i)+'</b>'+esc(reason(f,i,p,goals))+'</div>').join('')+'</div></section>'
+ }
+ function deck({items,people,goals,active,cover,votes,remote,ballot}){
+   if(!items.some(f=>f.id===active))active=items[0].id;
+   return '<div class="shortlist" style="--n:'+items.length+'">'+items.map(f=>{
+     const some=votes.map((v,i)=>v===f.id?'<i data-seat="'+i+'">'+name(i)+'</i>':'').join('');
+     return '<article><button type="button" data-focusfilm="'+f.id+'" class="choiceArt" aria-pressed="'+(active===f.id)+'">'+
+      '<span class="art">'+cover(f,true)+'<span class="stubs">'+some+'</span></span>'+
+      '<strong>'+esc(I.title(f))+'</strong><small>'+I.mins(f.mins)+'</small></button>'+ballot(f)+'</article>'
+   }).join('')+'</div>'+preview({items,people,goals,active,remote});
+ }
+ function attach(panel,opts,onFocus){
+   const rail=panel.querySelector('.shortlist');
+   if(!rail)return;
+   let start;
+   function focus(id){
+    if(!opts.items.some(f=>f.id===id))return;
+    onFocus(id);opts.active=id;
+    const cards=[...rail.querySelectorAll('.choiceArt')];
+    for(const card of cards)card.setAttribute('aria-pressed',Number(card.dataset.focusfilm)===id);
+    const old=panel.querySelector('.featurette');
+    old.outerHTML=preview(opts);
+    if(!document.body.classList.contains('still'))panel.querySelector('.featurette').animate(
+     [{opacity:.25,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:280,easing:'ease-out'});
+    window.MFSound?.cue('focus')
+   }
+   for(const b of panel.querySelectorAll('[data-focusfilm]'))b.onclick=()=>{
+    const id=Number(b.dataset.focusfilm);
+    if(b.matches('.choiceArt[aria-pressed=true]'))panel.querySelector('.featurette button').click();
+    else focus(id);
+    if(b.classList.contains('tie'))rail.scrollIntoView({block:'nearest'})
+   };
+   const zone=panel.querySelector('.shortlist');
+   zone.onpointerdown=e=>{if(e.isPrimary&&!e.target.closest('.vote'))start=[e.clientX,e.clientY,e.pointerId]};
+   zone.onpointermove=e=>{
+     if(!start||start[2]!==e.pointerId)return;
+     if(Math.abs(e.clientY-start[1])>25&&!zone.hasPointerCapture(e.pointerId)){start=null;return}
+     if(Math.abs(e.clientX-start[0])>13)zone.setPointerCapture(e.pointerId)
+   };
+   zone.onpointercancel=()=>{start=null};
+   zone.onpointerup=e=>{
+    if(!start||e.pointerId!==start[2])return;
+    const dx=e.clientX-start[0];start=null;
+    if(Math.abs(dx)<42)return;
+    const i=opts.items.findIndex(f=>f.id===opts.active),n=opts.items.length;
+    focus(opts.items[(Math.max(0,i)+(dx<0?1:n-1))%n].id)
+   };
+ }
+ mf.tandem={chairs,deck,advice,balance,attach,finish,
+  mood:(key,text,icon)=>icon(sigils[key])+text,
+  scene:p=>({escape:'train',inspire:'train',think:'night',cry:'night'}[p?.goal]||'coast')};
+})();
+
+;
 // UI for local, single-session conversations and same-screen pair selection.
 window.MF.installScreening=function(ui){
  'use strict';
  const {$,html,icon,act,chip,cover,heading,show,go,back,goResults,showFilm,byId,watched,goals,exclusions,updateSaved,notice,sound,dialog,panel,preferences}=ui;
  const {duo,conversation:C,language:L,discovery:D}=window.MF;
  const I=window.MFI,{t,word:W}=I;
+ const T=window.MF.tandem;
+ let blind=true,turn=0,active=null;
  let pair,side,candidates=[],offset=0,votes=[null,null],seedQuery='';
  const emptySeat=()=>({goal:'',like:null,open:false});
  const ready=p=>p.open||!!p.goal||p.like!=null;
@@ -3014,7 +3148,7 @@ window.MF.installScreening=function(ui){
  function sideHTML(person,i){
    return '<section class="partner" aria-label="'+t('座位 ','Seat ')+seatName(i)+'"><div class="seat"><span>'+seatName(i)+'</span><h3>'+t(i?'同行的你':'此刻的我',i?'Partner':'You')+'</h3>'+
      act('anySeat',t('都可以','No preference'),'any-seat','data-person="'+i+'" aria-pressed="'+person.open+'"')+
-    '</div><div class="preferences">'+Object.entries(goals).map(([k,v])=>act('duoGoal',t(v,goalLabels[k]),'option','data-value="'+k+'" data-person="'+i+'" aria-pressed="'+(person.goal===k)+'"')).join('')+
+    '</div><div class="preferences">'+Object.entries(goals).map(([k,v])=>act('duoGoal',T.mood(k,t(v,goalLabels[k]),icon),'option','data-value="'+k+'" data-person="'+i+'" aria-pressed="'+(person.goal===k)+'"')).join('')+
     '</div>'+seedButton(i)+'</section>';
  }
  const relaxLabel=(k)=>k==='max'?t('不限片长','Any length'):t('取消「'+sharedOptions[k]+'」','Remove “'+W(sharedOptions[k])+'”');
@@ -3031,6 +3165,9 @@ window.MF.installScreening=function(ui){
    cta.disabled=!total;
    cta.innerHTML=icon('pair')+(total===1?t('查看这部','View pick'):t('比较推荐','Compare picks'));
    const readyCount=people.filter(ready).length;
+   for(const [i,seat] of [...panel.querySelectorAll('.velvet')].entries()){
+     const on=ready(people[i]);seat.classList.toggle('occupied',on);seat.classList.toggle('vacant',!on)
+   }
    message.innerHTML=all?(total?'<b>'+outcome(candidates[0])+'</b> '+I.count(total):
      t('没有符合共同限制的电影','No films fit these limits')):
      t('还差 '+people.map((p,i)=>ready(p)?'':seatName(i)).filter(Boolean).join('、')+' 的选择',
@@ -3050,8 +3187,8 @@ window.MF.installScreening=function(ui){
  function pairPage(){
    const s=pair.shared;
    const times=[...new Set(['',60,90,120,150,s.max||''])].sort((a,b)=>a-b);
-   show('pair',heading(t('两个人，今晚看什么？','What works for both of you?'),'CINEMA FOR TWO')+window.MF.roomTabs(false)+
-     '<p class="pair-caption">'+t('在同一台设备上轮流选。每人选心情、参考片，或两项都选。没有偏好就点「都可以」。','Take turns on this screen. Pick a mood, a favourite film or both. Feeling flexible? Tap “No preference”.')+'</p>'+
+   show('pair',heading(t('两个人，今晚看什么？','What works for both of you?'),'CINEMA FOR TWO')+window.MF.roomTabs(false)+T.chairs(pair.people.map(ready),T.scene(pair.people[0]))+
+     '<p class="pair-caption">'+t('各选一份心情或参考片。投票时轮流拿手机。','Pick a mood or a favourite each. Pass the phone to vote.')+'</p>'+
      '<div class="partners">'+pair.people.map(sideHTML).join('')+'</div>'+
      '<section class="together"><h3>'+t('最长片长','Time limit')+'</h3><div class="durations">'+times.map(m=>chip(m?I.mins(m):W('不限'),'duoTime',m,s.max===m)).join('')+'</div>'+
      '<div class="duo-limits">'+Object.entries(sharedOptions).map(([k,v])=>act('duoAvoid',icon('check')+W(v),'choice','data-value="'+k+'" aria-pressed="'+!!s[k]+'"')).join('')+'</div></section>'+
@@ -3091,19 +3228,10 @@ window.MF.installScreening=function(ui){
    return note.join(' · ');
  }
  const pageOfPicks=()=>candidates.slice(offset,offset+3);
- function voteStatus(){
-   const [a,b]=votes;
-   const winner=a!=null&&a===b;
-   for(const btn of panel.querySelectorAll('[data-action=vote]'))btn.setAttribute('aria-pressed',votes[+btn.dataset.person]===+btn.dataset.id);
-   for(const card of panel.querySelectorAll('.ballot'))card.classList.toggle('agreed',winner&&+card.dataset.film===a);
-   const voted=votes.filter(x=>x!=null).length;
-   $('#voteStatus').classList.toggle('voting',!!voted);
-   const other=pageOfPicks().find(x=>!votes.includes(x.id));
-   const prompt=!voted?t('点海报看详情，点选中的票可以撤回。','Open a poster for details. Tap your vote again to undo.'):
-    voted===1?t('轮到 '+(a==null?'A':'B')+' 投票了。','Seat '+(a==null?'A':'B')+' votes next.'):
-    winner?t('你们都选了《'+byId(a).title+'》','You both picked '+byId(a).en):t('意见不同，点另一张票可以改选。','Split vote. Pick again or try a different film.');
-   $('#voteStatus').innerHTML='<span>'+html(prompt)+'</span>'+(winner?act('ticket',icon('ticket')+W('生成双人票'),'primary','data-id="'+a+'" data-pair="true"'):
-     voted===2&&other?act('pairView',t('看看第三部','See the third pick'),'outline','data-id="'+other.id+'"'):'');
+ function handoff(){
+   show('compare',heading(t('把手机交给 B','Pass the phone to B'),'CINEMA FOR TWO')+
+    T.chairs([true,false],'night')+'<section class="passPhone"><p>'+t('A 的票已藏好。等 B 选完，两个人的答案一起揭晓。','A’s vote is hidden. Both choices will appear once B votes.')+'</p>'+
+    act('passSeat',t('我是 B，开始选','I’m B · Start voting'),'primary')+act('retake',t('交接前重选','Let A vote again'),'plain')+'</section>');
  }
  function compare(){
    if(pair.shared.hideWatched&&candidates.some(f=>watched.has(f.id))){
@@ -3114,22 +3242,33 @@ window.MF.installScreening=function(ui){
    }
    const list=pageOfPicks(),total=candidates.length;
    const labels=Object.keys(sharedOptions).filter(k=>pair.shared[k]).map(k=>W(sharedOptions[k]));
-   show('compare',heading(t('一起选一部','Choose together'),'CINEMA FOR TWO')+
+   if(turn===1&&votes[0]===null)turn=0;
+   if(turn===2&&votes.includes(null)){blind=false;turn=0}
+   if(blind&&turn===-1){handoff();return}
+   const sealed=blind&&turn!==2;
+   const win=votes[0]!==null&&votes[0]===votes[1];
+   if(!list.some(f=>f.id===active))active=list[0].id;
+   const prompt=sealed?t('只显示你的票，投完再揭晓。','Votes stay hidden until both have picked.'):
+    win?t('两票一致，今晚就看《'+byId(votes[0]).title+'》。','You both picked '+I.title(byId(votes[0]))+'.'):
+    votes.includes(null)?t('分别用 A 和 B 投票。','Use A and B to vote.'):t('意见不同，可以改投。','Split vote. You can change your pick.');
+   const title=sealed?t('轮到 '+seatName(turn)+' 选片','Seat '+seatName(turn)+' votes'):win?t('两票一致','It’s a match'):t('一起选一部','Choose together');
+   const deck=T.deck({items:list,people:pair.people,goals,active,cover,remote:false,votes:sealed?[null,null]:votes,
+     ballot:f=>'<div class="seatVotes">'+(sealed?[turn]:[0,1]).map(i=>act('vote',seatName(i)+(sealed?t(' 投票',' · Vote'):'')+(votes[i]===f.id?icon('check'):''),'vote','data-person="'+i+'" data-id="'+f.id+'" aria-label="'+html(seatName(i)+t(' 投给 ',' votes for ')+I.title(f))+'" aria-pressed="'+(votes[i]===f.id)+'"')).join('')+'</div>'});
+   const switchMode=turn===0&&votes.every(n=>n===null)?act('blindMode',icon('ticket')+(blind?t('盲投 · 改成公开投票','Blind · Switch to open votes'):t('明投 · 改成盲投','Open · Switch to blind votes')),'mask-toggle'):'';
+   show('compare',heading(title,'CINEMA FOR TWO')+
     '<div class="pair-summary"><b>'+outcome(list[0])+'</b> · '+[pair.shared.max?t('最多 ','Up to ')+I.mins(pair.shared.max):t('不限片长','Any length'),...labels].join(' · ')+'</div>'+
-    '<p class="pair-caption">'+t('分别点 A 和 B 投票。选中同一部，就能生成双人票。','Vote with A and B. Agree on a film to get a ticket for two.')+'</p>'+
-    '<div class="ballots" data-size="'+list.length+'">'+list.map(f=>'<article class="ballot" data-film="'+f.id+'">'+
-      act('pairView','<span class="cover">'+cover(f,true)+'</span><span class="ballot-copy"><strong>'+html(I.title(f))+'</strong><small>'+html(I.format(f))+'</small><span>'+html(I.synopsis(f))+'</span></span>','ballot-view','data-id="'+f.id+'"')+
-      '<div class="votes">'+pair.people.map((p,i)=>act('vote','<b>'+seatName(i)+'</b><span>'+html(explain(f,i,true))+'</span>'+icon('check'),'vote'+(!p.open&&!f.fit[i].full?' partial':''),'data-person="'+i+'" data-id="'+f.id+'" aria-label="'+html(seatName(i)+t(' 投给 ',' votes for ')+I.title(f))+'" aria-pressed="false"')).join('')+'</div></article>').join('')+'</div>'+
-    '<div id="voteStatus" role="status"></div><div class="duo-foot">'+act('back',t('修改偏好','Edit picks'),'plain')+'<span>'+(offset+1)+'–'+(offset+list.length)+' / '+total+'</span>'+
-    (total>3?act('nextThree',icon('swap')+(offset+3<total?t('换一组','Next picks'):t('回到首组','First picks')),'outline'):'')+'</div>',true);
-   voteStatus();
+    switchMode+deck+(sealed?'':T.advice(list,votes))+
+    '<div id="voteStatus" role="status"><span>'+html(prompt)+'</span>'+(win?act('ticket',icon('ticket')+W('生成双人票'),'primary','data-id="'+votes[0]+'" data-pair="true"'):'')+'</div>'+
+    '<div class="duo-foot">'+act('back',t('修改偏好','Edit picks'),'plain')+'<span>'+(offset+1)+'–'+(offset+list.length)+' / '+total+'</span>'+
+    (total>3&&(!sealed||turn===0)?act('nextThree',icon('swap')+(offset+3<total?t('换一组','Next picks'):t('回到首组','First picks')),'outline'):'')+'</div>',true);
+   T.attach(panel,{items:list,people:pair.people,goals,active,remote:false},id=>active=id)
  }
  function pairAction(button){
    const {action:a,value:v,person:i,id}=button.dataset;
    const s=pair.shared,person=pair.people[i];
    function redraw(){const y=dialog.scrollTop;pairPage();dialog.scrollTop=y;const next=Array.from(panel.querySelectorAll('[data-action]')).find(n=>n.dataset.action===a&&n.dataset.person===i&&n.dataset.value===v);next?.focus({preventScroll:true})}
    if(a==='seed'){side=+i;seedQuery='';go(pickSource);return}
-   if(a==='duoMatch'&&canPick()&&candidates.length){offset=0;votes=[null,null];go(compare);sound.cue('cut');return}
+   if(a==='duoMatch'&&canPick()&&candidates.length){offset=0;turn=0;active=null;votes=[null,null];go(compare);sound.cue('cut');return}
    if(a==='pairReset'){pair={people:[emptySeat(),emptySeat()],shared:{max:'',noRomance:false,noHeavy:false,noHorror:false,hideWatched:false}};pairPage();return}
    if(a==='forgetSeed'){person.like=null;redraw();return}
    if(a==='anySeat'){pair.people[i]={...emptySeat(),open:!person.open};redraw();return}
@@ -3139,9 +3278,18 @@ window.MF.installScreening=function(ui){
    if(a==='duoTime'){s.max=v?+v:'';button.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button))}
    if(a==='duoAvoid'){s[v]=!s[v];button.setAttribute('aria-pressed',s[v])}
    if(['duoGoal','duoTime','duoAvoid'].includes(a))updatePair();
-   if(a==='vote'){votes[i]=votes[i]===+id?null:+id;voteStatus();sound.cue('save')}
+   if(a==='blindMode'){blind=!blind;compare();return}
+   if(a==='passSeat'){turn=1;active=null;compare();return}
+   if(a==='retake'){turn=0;votes=[null,null];active=null;compare();return}
+   if(a==='vote'){
+     if(blind&&turn!==2&&turn!==+i)return;
+     votes[i]=votes[i]===+id?null:+id;active=+id;
+     if(blind&&turn===0){turn=-1;active=null}
+     else if(blind&&turn===1)turn=2;
+     sound.cue(votes[0]!=null&&votes[0]===votes[1]?'match':'vote');compare();return
+   }
    if(a==='pairView'){const f=candidates.find(v=>v.id===+id);if(f)go(()=>showFilm(f,'',0,0,false,{pair:true}))}
-   if(a==='nextThree'){offset=offset+3>=candidates.length?0:offset+3;votes=[null,null];sound.cue('cut');compare()}
+   if(a==='nextThree'){offset=offset+3>=candidates.length?0:offset+3;votes=[null,null];turn=0;active=null;sound.cue('cut');compare()}
  }
  const examples=[['开了一天会，脑子转不动了','I’m exhausted after work'],['90 年代港片','90s Hong Kong films'],['明天答辩，给我点勇气','Inspire me before my exam']];
  let turns=[],base=null,draft='',pending=null,generation=0,loading=false,progress=0,loadToken=0,loadError=false;
@@ -7343,6 +7491,7 @@ var qrcode = function() {
  const tags=p=>[p.max?I.mins(p.max):'',...Object.keys(avoid).filter(k=>p[k]).map(k=>W(avoid[k]))].filter(Boolean);
  const local=()=>['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  function shareBase(){
+   if(location.origin===hosted)return hosted+'/';
    if(local())return location.origin+location.pathname.replace(/index\.html$/,'');
    return github;
  }
@@ -7392,6 +7541,8 @@ var qrcode = function() {
    const {$,html,icon,cover,heading,show,go,back,showFilm,dialog,panel,notice,sound,goals,preferences,startLocal,makeTicket}=ui;
    let state=null,auth=null,incoming=null,mode='create',draft=null,timer,serial=0,busy=false,issue='',offline=false,remembered=true;
    let filter='',limit=18,shareURL='',localOnly=false,confirm='',outgoing=false,openingLink=false,exchange=false;
+   const T=window.MF.tandem;
+   let active=null,blind=true;
    let live=null,linkState='',cloud=false;
    const stopLive=()=>{live?.stop();live=null;linkState=''};
    function realtime(){
@@ -7442,6 +7593,7 @@ var qrcode = function() {
    })[code]||'';
    const errorLine=()=>issue?'<div role="alert" class="room-error">'+err(issue)+'</div>':'';
    function clear(){
+     active=null;blind=true;
      stopLive();cloud=false;serial++;clearTimeout(timer);state=null;incoming=null;auth=null;busy=false;issue='';confirm='';offline=false;localOnly=false;remembered=true;outgoing=false;shareURL='';mode='create';exchange=false;
      const p=preferences();
      draft={...empty(),goal:p.goal||'',max:+p.max||0,noRomance:!!p.noRomance,noHeavy:!!p.noHeavy};
@@ -7483,14 +7635,14 @@ var qrcode = function() {
      const label=busy?t('连接中…','Connecting…'):fallback?t('重试','Retry'):edit?t('保存并重新匹配','Update picks'):join?t('加入并匹配','Join & find films'):instant?t('生成实时邀请','Create live invite'):t('生成邀请','Create invite');
      const privacy=edit?'':instant?t('本次偏好和投票经加密后由 TBMQ 演示服务转发。房间限两人，有效 2 小时，邀请含发起人的偏好，请勿公开。','TBMQ’s demo service relays encrypted picks and votes. Two seats, two hours. Keep the invite private. It contains the host’s preferences.'):!manualStart&&(!join||incoming.id)?t('仅共享本次偏好和投票。房间 2 小时后失效，链接含发起人的选片偏好。','Only these choices and votes are shared. Rooms expire after 2 hours. Links include the host’s preferences.'):t('链接含两人的偏好和投票，只发给同行的人。','Links contain both picks and votes. Share only with your partner.');
      const entry=!join&&!edit;
-     page(title,(entry?tab(true):'')+info(intro,'lead')+
+     page(title,(entry?tab(true):'')+T.chairs(seat?[true,ready(p)]:[ready(p),!!other],T.scene(p))+info(intro,'lead')+
        (other?'<div class="room-other"><b>'+member(1-seat)+'</b>'+html(describe(other))+'</div>':'')+
        '<div class="room-editor"><section class="partner room-partner seat-'+seat+'"><div class="seat"><span>'+member(seat)+'</span><h3>'+t('我的选择','My picks')+'</h3>'+
-       opt('any','',t('都可以','No preference'),p.open,'any-seat')+'</div><div class="preferences">'+Object.keys(goals).map(k=>opt('mood',k,mood(k),k===p.goal)).join('')+'</div>'+
+       opt('any','',t('都可以','No preference'),p.open,'any-seat')+'</div><div class="preferences">'+Object.keys(goals).map(k=>opt('mood',k,T.mood(k,mood(k),icon),k===p.goal)).join('')+'</div>'+
        (film?'<div class="picked">'+button('seed',cover(film,true)+'<span>'+html(I.title(film))+'</span>','seed-choice')+button('forget',icon('x'),'forget','aria-label="'+t('移除参考片','Remove film')+'"')+'</div>':button('seed',icon('search')+t('添加喜欢的电影','Add a favourite film'),'seed-choice'))+'</section>'+
        '<section class="room-conditions"><h3>'+t('最长能看多久？','How much time do I have?')+'</h3><div class="durations">'+limits.map(k=>opt('time',k,k?I.mins(k):W('不限'),p.max===k)).join('')+'</div>'+
        '<div class="room-exclude">'+Object.entries(avoid).map(([k,label])=>opt('avoid',k,icon('check')+W(label),p[k],'choice')).join('')+'</div>'+
-       info(t('片长按更短的算，任何一人想避开的都不推荐。','We use the shorter time limit and respect both sets of exclusions.'))+'</section></div>'+
+       info(p.max?t('若现在开始，最晚约 ','Start now · Finish by ')+new Date(Date.now()+p.max*60000).toTimeString().slice(0,5)+t('。以两人中更短的时长为准。',' · Shorter limit wins.'):t('按更短的时长，避开任一方排除的内容。','The shorter limit and both sets of exclusions apply.'))+'</section></div>'+
        (privacy?info(privacy,'room-privacy'):'')+
        '<div class="room-actions room-go">'+errorLine()+
        (busy&&join&&instant?info(t('正在等发起人上线，请保持两边页面打开。','Waiting for the host. Keep both phones on this page.'),'room-joining'):'')+
@@ -7553,7 +7705,7 @@ var qrcode = function() {
      if(auth?.peer){packet.host=auth.host;packet.expires=auth.expires}
      const msg=auth?.peer?t('发完邀请回到这里。两边都打开选片页后，候选和投票会自动同步。','Come back here after sharing. Both phones should keep this page open for live updates.'):localOnly?t('对方选好后会发回新链接。打开它就能看到对方的选择。','Open the link your partner sends back to see their pick.'):
        t('对方加入后，这里会自动出现共同推荐。请用同一浏览器回来。','Picks appear here when your partner joins. Return in this browser.');
-     page(t('等待对方加入','Waiting for your partner'),status()+
+     page(t('等待对方加入','Waiting for your partner'),status()+T.chairs([true,false],T.scene(state.picks[0]))+
        '<div class="room-other"><b>A</b>'+html(describe(state.picks[0]))+'</div>'+
        sharing(packet,t('邀请一位朋友','Invite a friend'))+
        info(msg,'lead')+(!remembered&&!localOnly?info(t('当前浏览器无法保存座位，请保留此页。','Keep this tab open. This browser can’t store your seat.'),'room-error'):'')+
@@ -7597,23 +7749,24 @@ var qrcode = function() {
      let hint=me==null?(other==null?t('点海报看详情，一人一票。','One vote each. Tap a poster for details.'):t('对方投了《'+films[other].title+'》，轮到你了。','Your partner picked '+films[other].en+'. Your turn.')):
       other==null?t('你选了《'+films[me].title+'》，等待对方投票。','You chose '+films[me].en+'. Waiting for your partner.'):
       t('你们选了不同的电影。可以改投，或再换一组。','Different picks. Change your vote or try another group.');
+     const masked=blind&&!localOnly&&me===null;
+     if(masked)hint=other===null?t('先各投一票，投完再看对方的选择。','Vote first to reveal your partner’s pick.'):t('对方已投票，选好后揭晓。','Your partner voted. Choose to reveal.');
      const pass=localOnly&&outgoing&&me!==null;
      if(pass&&!win)hint=other===null?t('已投票，把新链接发给对方。','Vote saved. Send the updated link.'):t('意见不同，改投或发回选择。','Different picks. Change your vote or send it back.');
      const conditions=tags(shared);
-     const summary='<div class="room-duo">'+picks.map((p,i)=>'<div class="room-other"><b>'+member(i)+'</b><span><strong>'+(seat===i?t('我','You'):t('对方','Partner'))+'</strong>'+html(describe(p))+'</span></div>').join('')+'</div>';
-     const caption=items.length?(picks.some(p=>p.open)?t('共同候选','Shared picks'):items[0].tier===2?t('双方都匹配','Both match'):t('有些偏好需要折中','Closest matches'))+' · '+I.count(list.length):'';
+     const summary='<details class="seatSummary"><summary>'+t('两人的偏好','Both sets of picks')+'</summary><div class="room-duo">'+picks.map((p,i)=>'<div class="room-other"><b>'+member(i)+'</b><span><strong>'+(seat===i?t('我','You'):t('对方','Partner'))+'</strong>'+html(describe(p))+'</span></div>').join('')+'</div></details>';
+     const caption=items.length?(picks.some(p=>p.open)?t('共同候选','Shared picks'):items[0].tier===2?t('双方都匹配','Both match'):t('折中候选','Closest matches'))+' · '+I.count(list.length):'';
      let body=status()+summary+info([caption,...conditions].filter(Boolean).join(' · '),'room-limits');
      if(!items.length)body+=alternatives();
-     else if(win)body=status()+finale(films[me],pass);
+     else if(win)body=status()+T.chairs([true,true],T.scene(picks[0]),true)+finale(films[me],pass);
      else {
-       body+='<div class="ballots" data-size="'+items.length+'">'+items.map(f=>{
-          const mine=me===f.id,theirs=other===f.id;
-          return '<article class="ballot">'+button('view','<span class="cover">'+cover(f,true)+'</span><span class="ballot-copy"><strong>'+html(I.title(f))+'</strong><small>'+html(I.format(f))+'</small><span>'+html(I.synopsis(f))+'</span></span>','ballot-view','data-rv="'+f.id+'"')+
-            '<div class="room-vote-row">'+opt('vote',f.id,icon('check')+(mine?t('已投 · 可撤回','My vote · Undo'):t('投这部','Vote for this')),mine,'vote')+
-            (theirs?'<span>'+t('对方已投','Partner’s pick')+'</span>':'')+'</div></article>'
-       }).join('')+'</div>';
+       if(!localOnly&&me===null)body+='<button class="mask-toggle" data-room="mask" aria-pressed="'+blind+'">'+icon(blind?'ticket':'pair')+(blind?t('本机盲投 · 投完揭晓','Blind on this screen · Reveal after voting'):t('明投 · 可看对方选择','Open votes · See their choice'))+'</button>';
+       if(!items.some(f=>f.id===active))active=me??items[0].id;
+       body+=T.deck({items,people:picks,goals,active,cover,remote:true,votes:masked?[null,null]:votes,ballot:f=>
+         opt('vote',f.id,icon('check')+(me===f.id?t('撤票','Undo'):t('投票','Vote')),me===f.id,'vote')});
+       if(me!==null&&other!==null)body+=T.advice(items,votes);
        const next=list.length>3?button('next',icon('swap')+(offset+3<list.length?t('换一组','Next picks'):t('回到首组','First picks'))):'';
-       const align=!pass&&other!==null;
+       const align=!masked&&!pass&&other!==null;
        if(align&&me!==null)hint=t('你们选了不同的电影。对方选了《'+films[other].title+'》。','Different picks. Your partner chose '+films[other].en+'.');
        const control=pass?button('sendBack',t('发回选择','Send pick'),'primary'):align?
          button('agree',t('我也选它','Match pick'),'primary','data-rv="'+other+'"'):next;
@@ -7622,6 +7775,7 @@ var qrcode = function() {
      }
      if(localOnly)body+=sharing({id:'',invite:'',seat:1-seat,picks,votes,offset,agreedAt:state.agreedAt},win?t('把最终结果发给对方','Send your match'):t('发回你的选择','Send your picks back'));
      page(win?t('今晚就看这部','It’s a match'):t('一起选一部','Choose together'),body+errorLine()+controls(),!win,'CINEMA FOR TWO  /  '+member(seat));
+     if(!win&&items.length)T.attach(panel,{items,people:picks,goals,active,remote:true},id=>active=id);
      connection();
    }
 
@@ -7649,6 +7803,7 @@ var qrcode = function() {
            expires:auth.expires,picks:state.picks,votes:[null,null],offset:0,seat:1});
        if(location.hash!==hash)setAddress(hash);
      }
+     if(old?.round!==state.round)active=null;
      if(old&&!agreed(old)&&agreed(state))sound.cue('match');
      else if(old&&!old.picks[1]&&state.picks[1])sound.cue('join');
      else if(old&&old.votes[state.seat]!==state.votes[state.seat]&&state.votes[state.seat]!==null)sound.cue('vote');
@@ -7791,6 +7946,7 @@ var qrcode = function() {
      }else sync('next',{round:state.round,offset});
    }
    function vote(id){
+     active=id;
      const v=state.votes[state.seat]===id?null:id;
      if(localOnly){
        const votes=state.votes.slice();votes[state.seat]=v;outgoing=true;
@@ -7811,6 +7967,7 @@ var qrcode = function() {
        return
      }
      if(!visible())return;
+     if(k==='mask'&&mode==='board'){blind=!blind;redraw();return}
      if(k==='music'){ui.toggleSound();return}
      if(k==='retry'){sync('read');return}
      if(mode!=='board'){
@@ -8164,7 +8321,7 @@ var qrcode = function() {
        let j=0;
        for(const entry of entries)if(entry.isIntersecting){
          const item=entry.target;io.unobserve(item);
-         if(!item.matches(':focus-within'))animate(item,[{opacity:.16,transform:'translateY(24px) scale(.976)'},{opacity:1,transform:'none'}],500,(j++%6)*42);
+         if(!item.matches(':focus-within'))animate(item,[{opacity:.62,transform:'translateY(9px)'},{opacity:1,transform:'none'}],335,(j++%5)*22);
        }
      },{rootMargin:'25px 0px 50px'});
      observers.set(list,io);list.querySelectorAll('.tile').forEach(tile=>io.observe(tile));
@@ -8403,6 +8560,7 @@ var qrcode = function() {
       glow.innerHTML=cover(f,true);
       if(moving())bill.animate([{opacity:.32,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:250,easing:ease});
     }
+    let entrance=true;
     function draw(){
       const mid=offset(x,y),visible=new Set();
       const cx=Math.round(x),cy=Math.round(y);
@@ -8418,18 +8576,22 @@ var qrcode = function() {
           node.dataset.col=col;node.dataset.row=row;
           node.innerHTML='<span>'+html(I.title(f))+'</span>'+cover(f,true);
           node.setAttribute('aria-label',I.title(f));node.querySelector('img').alt='';
-          layer.append(node);cells.set(key,node)
+          layer.append(node);cells.set(key,node);
+          if(entrance&&moving())node.querySelector('img').animate([
+            {opacity:.08,transform:'scale(1.24) translateY(7%)'},{opacity:1,transform:'none'}
+          ],{duration:540,delay:Math.min(220,Math.hypot(a,b)*65),easing:'cubic-bezier(.19,.84,.23,1)',fill:'backwards'})
         }
         const d=Math.abs(a),v=Math.min(1,Math.hypot(a,b)),bend=Math.min(1,d/Math.max(1,rx-1));
         const px=a*dx*(1-.078*bend*bend),py=b*dy*(1+.095*bend*bend);
-        const scale=1-.17*v+.052*bend*bend,angle=clip(a*13,-44,44);
+        const travel=moving()?Math.min(1,Math.hypot(tx-x,ty-y)):0;
+        const scale=1.036-.215*v+.052*bend*bend-.066*travel,angle=clip(a*15,-47,47);
         node.style.transform='translate3d('+px+'px,'+py+'px,0) perspective('+(w*4)+'px) rotateY('+angle+'deg) scale('+scale+')';
         node.style.opacity=String(1-.34*v-.11*Math.min(1,Math.abs(b))-.10*bend);
         const active=col===cx&&row===cy;
         if(node.classList.contains('central')!==active){node.classList.toggle('central',active);node.setAttribute('aria-current',active)}
       }
       for(const [key,node] of cells)if(!visible.has(key)){node.remove();cells.delete(key)}
-      highlight(mid);
+      entrance=false;highlight(mid);
     }
     function size(){
       const width=wall.clientWidth,height=wall.clientHeight;
@@ -8625,6 +8787,7 @@ var qrcode = function() {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const I=window.MFI,{t,word:W}=I;
 const shapes={
+ drop:'<path d="M12 2S5 10 5 14a7 7 0 1 0 14 0c0-4-7-12-7-12Z"/><path d="M8.5 14a3.5 3.5 0 0 0 3.5 3.5"/>',
  share:'<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
  rows:'<path d="M8 5h13M8 12h13M8 19h13M3 5h1m-1 7h1m-1 7h1"/>',
@@ -8660,7 +8823,7 @@ $$('[data-icon]').forEach(i=>i.innerHTML=svg(i.dataset.icon));
 const root=$('#projector'),sound=window.MFSound,dialog=$('#modal'),panel=$('#panel'),query=$('#query');
 const act=(a,label,cl='outline',more='')=>'<button class="'+cl+'" data-action="'+a+'" '+more+'>'+label+'</button>';
 const narrow=matchMedia('(max-width:670px)');
-function hint(){query.placeholder=narrow.matches?t('说说此刻的心情…','Mood or film…'):t('说说你此刻的心情，或想看的感觉…','Try “something funny under 90 minutes”')}
+function hint(){query.placeholder=narrow.matches?t('心情、片名或时长…','Mood or film…'):t('试试「今天好累，想看 90 分钟内的喜剧」','Try “something funny under 90 minutes”')}
 I.start(repaint);
 hint();narrow.addEventListener('change',hint);
 const load=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('mf2-'+name))??fallback}catch{return fallback}};
@@ -8861,6 +9024,7 @@ function archive(keep=false){
  $('#removeProgram').hidden=!theme;
  if(theme)$('#removeProgram').innerHTML=W(theme.name)+icon('x');
  const filtered=!!(fresh||genre||program||opts.query||opts.region||opts.length||opts.age||opts.hide||opts.platform);
+ $('#filterName').textContent=opts.region?W(opts.region):t('筛选','Filters');
  $('#libCount').textContent=t(filtered?'找到 '+pool.length+' 部影片':'全部 '+films.length+' 部影片',filtered?I.count(pool.length):'All '+I.count(films.length));
  const total=[fresh,opts.hide,...fields.map(k=>$('#'+k).selectedIndex>0)].filter(Boolean).length;
  $('#extraTotal').hidden=!total;$('#extraTotal').textContent=total||'';
@@ -8902,11 +9066,6 @@ function shuffle(list){
  }
  return copy;
 }
-if('IntersectionObserver' in window){
- new IntersectionObserver(([entry])=>{
-   $('#toFilters').hidden=entry.isIntersecting||entry.boundingClientRect.bottom>0;
- },{rootMargin:'190px 0px 0px'}).observe($('#shelf'));
-}
 $('#resetLib').onclick=resetLib;
 $('#removeProgram').onclick=()=>{program='';archive()};
 $('#surprise').onclick=()=>{if(pool.length){sound.cue('cut');goResults(shuffle(pool),programs.find(p=>p.id===program)?.name||'从当前片库抽取',true)}};
@@ -8943,13 +9102,14 @@ dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.g
 const goals={heal:'被治愈',laugh:'笑一笑',escape:'去远方',think:'动动脑',cry:'哭一场',inspire:'找回动力'};
 const exclusions={noHeavy:'避开沉重剧情',noRomance:'避开爱情主线',hideWatched:'隐藏看过的'};
 function masthead(){
- document.querySelector('h1').innerHTML=t('<b>今晚，</b><b>想看什么<span>？</span></b>','<b>What’s on</b><b><em>tonight</em><span>?</span></b>');
+ document.querySelector('h1').innerHTML=t('<b>今晚，</b><b>看哪一部<span>？</span></b>','<b>What fits</b><b><em>tonight</em><span>?</span></b>');
  $('meta[name=description]').content=t('从今晚的心情或一部难忘的电影出发，为自己选一场私人放映。','Pick a film by mood, time or a favourite title. Compare choices together or explore 600 films on your own.');
  const brand=$('.brand');brand.childNodes[1].nodeValue=t('幕间','Moodframe');
  $('#archive .credits span').textContent=t('幕间 Moodframe','Moodframe');
  $('.intro .eyebrow').lastChild.nodeValue=t(' MOOD CINEMA',' MOOD CINEMA');
  $('#archive .eyebrow').lastChild.nodeValue=t(' FILM LIBRARY',' THE COLLECTION');
- sceneText();hint();updateMotion();
+ $('#guide').title=t('选片指南','Quick tour');$('#guide').setAttribute('aria-label',$('#guide').title);
+ sceneText();hint();updateMotion();$('#holdHint').textContent=t('长按抽一部','Hold to draw');
  label(full,document.fullscreenElement?'退出全屏':'全屏');
 }
 let changing=false;
@@ -9015,6 +9175,18 @@ function goResults(matches,context,fromLibrary=false,origin=null,initial=0){
  let n=initial;
  function render(){
   const displayContext=typeof context==='function'?context():W(context);
+  if(!matches.length&&origin&&Object.hasOwn(origin,'text')){
+   const more=window.MF.nextRuntime({...prefs,text:origin.text,exclude:prefs.hideWatched?[...watched]:[]});
+   if(more){
+    const {limit,mins,items}=more;
+    const extra=mins-limit;
+    show('none',heading(t('还差 '+extra+' 分钟','Just '+extra+' more minutes'),'TIME CHECK')+
+     '<p class="chosen">'+html(displayContext)+'</p><p>'+t('在其他条件不变的情况下，片库里最短的一部是《'+html(I.title(items[0]))+'》，片长 '+mins+' 分钟。', 'Keeping your other choices, the shortest match is '+html(I.title(items[0]))+' at '+mins+' minutes.')+'</p>'+
+     '<div class="btnrow">'+act('edit',t('重新选片','Edit search'),'outline')+'<button class="primary" id="oneTime">'+t('这次放宽到 '+mins+' 分钟','Allow '+mins+' min this time')+'</button></div>');
+    $('#oneTime').onclick=()=>goResults(items,()=>t('仅本次 · '+mins+' 分钟','Just this time · '+mins+' min'));
+    return
+   }
+  }
   if(!matches.length){show('none',heading('暂时没找到合适的电影','NO MATCH')+'<p class="chosen">'+html(displayContext)+'</p><p>这次没有匹配的影片。试试更短的关键词，比如「港片」或「想笑一笑」，也可以放宽时长和内容偏好。</p><div class="btnrow">'+act('relax','重置偏好')+act('edit','重新选片','primary')+'</div>'+act('startTalk',icon('talk')+'聊聊再选','try-talk'));return}
   if(origin?.picks)origin.picks.position=n;
   showFilm(matches[n],displayContext,n,matches.length,fromLibrary,origin);
@@ -9255,10 +9427,86 @@ $('#sceneList').onclick=()=>{
  go(list)
 };
 const panorama=window.MF.installPanorama({$,icon,html,go,show,dialog,panel,cover,updateSaved,sound,ordered,watched,
- moving:()=>moving,scene:()=>scene,detail:f=>go(()=>showFilm(f)),
+ moving:()=>moving,scene:()=>scene,detail:f=>{const box=panel.querySelector('.negative.central')?.getBoundingClientRect();go(()=>showFilm(f));projection.enlarge(box)},
  preview:mood=>findMatches({text:examples[mood]}).slice(0,3)});
 const postcard=window.MF.installPostcard({$,html,cover,go,show,heading,notice,sound});
+// A tap still opens Explore. A deliberate hold draws one eligible movie.
+{
+ const stack=$('#wander');
+ let timer=0,down=null,block=0;
+ function cancel(){clearTimeout(timer);stack.classList.remove('charging');down=null}
+ function release(e){
+   const draw=down?.ready;cancel();
+   if(!draw||e.type!=='pointerup')return;
+   block=performance.now()+520;
+   sound.cue('cut');
+   const matches=shuffle(findMatches({text:''}));
+   goResults(matches,()=>t('今晚的盲抽','Lucky draw'))
+ }
+ stack.addEventListener('click',e=>{if(e.detail&&performance.now()<block){e.preventDefault();e.stopImmediatePropagation()}},true);
+ stack.addEventListener('contextmenu',e=>e.preventDefault());
+ stack.addEventListener('dragstart',e=>e.preventDefault());
+ stack.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||!narrow.matches)return;
+   cancel();down={x:e.clientX,y:e.clientY};stack.setPointerCapture(e.pointerId);
+   stack.classList.add('charging');
+   timer=setTimeout(()=>{if(down){down.ready=true;sound.cue('focus')}},550)
+ });
+ stack.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>22){cancel();block=performance.now()+500}});
+ stack.addEventListener('pointerup',release);stack.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel)
+}
+// A short, hands-on first screening. No preference changes leak into later searches.
+function guide(){
+ store('tour30',true);
+ let step=0,goal='heal',max=90;
+ const choices=[['heal','moon','缓一缓','Unwind'],['laugh','sun','笑一笑','Laugh'],['escape','plane','去远方','Escape']];
+ function render(){
+  const pick=choices.find(c=>c[0]===goal);
+  const list=rank({goal,max});
+  const preview=list.slice(0,3);
+  const theme=goal==='heal'?'coast':goal==='escape'?'train':'night';
+  const label=()=>t(pick[2],pick[3])+' · '+(draftLabel(max)||W('不限'));
+  const btn=(action,txt,cls='')=>'<button type="button" class="'+cls+'" data-tour="'+action+'">'+txt+'</button>';
+  const title=[t('把今晚留给电影','A film for tonight'),t('今晚有多长时间？','How long do you have?'),t('你的今晚，三选一','Your three picks')][step];
+  const notes=[
+   t('先选一种心情。下次也可以直接在首页输入「今天好累，想看一部喜剧」。','Pick a mood. Next time, try typing “A comedy after a long day” on the home screen.'),
+   t('选一个时长，幕间只会推荐你看得完的片子。首页输入框里的滑杆还能帮你避开不想看的内容。','Pick a time limit. The sliders in the search bar let you exclude themes, too.'),
+   t('点海报看推荐理由，点爱心存入「我的片单」。想找同一味道，试试「以片找片」。','Tap a poster for the story and match notes. The heart saves a film. Try Find similar for another like it.')
+  ];
+  const controls=step===0?choices.map(([k,s,zh,en])=>btn(k,icon(s)+t(zh,en))).join(''):
+   step===1?[90,120,''].map(v=>btn('time'+v,(v?I.mins(v):W('不限'))+(v?'<small>'+finishTime(v)+'</small>':''))).join(''):
+   preview.map((f,i)=>btn('film'+i,'<span class="art">'+cover(f,true)+'</span><strong>'+html(I.title(f))+'</strong><small>'+I.mins(f.mins)+'</small>')).join('');
+  show('tour','<div class="tourFrame" data-back="'+theme+'"><div class="panel-head"><span class="micro">MOODFRAME　0'+(step+1)+' / 03</span></div><h2 tabindex="-1" id="panel-title">'+title+'</h2></div>'+
+    '<div class="tourBody"><p>'+notes[step]+'</p>'+(step===2?'<small>'+label()+' · '+I.count(list.length)+'</small>':'')+
+    '<section class="tourChoices stage'+step+'">'+controls+'</section>'+
+    (step===2?btn('play',icon('play')+t('从第一部开始','See the first pick'),'primary'):'')+
+    '<div class="tourLinks">'+btn('pair',icon('pair')+t('双人选片 · 邀请朋友投票','Duo · Invite a friend to vote'))+
+    btn('wall',icon('frames')+t('漫游片库 · 拖动海报找灵感','Explore · Move through posters'))+'</div>'+
+    '<div class="tourFoot">'+(step?btn('prev',icon('back')+t('上一步','Back')):'<span>'+t('首页点 ? 可重看','Tap ? to replay')+'</span>')+
+    btn('skip',step===2?t('回到首页','Home'):t('跳过介绍','Skip tour'))+'</div></div>');
+  for(const b of panel.querySelectorAll('[data-tour]'))b.onclick=()=>{
+   const a=b.dataset.tour;
+   if(a==='skip'){dialog.close();return}
+   if(a==='pair'){rooms.open();return}
+   if(a==='wall'){panorama.open();return}
+   if(a==='play'||a.startsWith('film')){
+    const box=b.querySelector('.art')?.getBoundingClientRect();
+    goResults(list,label,false,null,Number(a.slice(4))||0);projection.enlarge(box);return
+   }
+   if(a==='prev')step--;
+   else if(a.startsWith('time')){max=Number(a.slice(4))||'';step=2}
+   else{goal=a;step=1}
+   sound.cue('focus');render()
+  };
+ }
+ go(render)
+}
+$('#guide').onclick=guide;
 function sceneLink(){
+ if(location.hash==='#guide'){
+   history.replaceState(history.state,'',location.pathname+location.search);
+   guide();return true
+ }
  if(location.hash==='#intro'){
    if(dialog.open)dialog.close();
    history.replaceState(history.state,'',location.pathname+location.search);
@@ -9289,5 +9537,15 @@ function sceneLink(){
  return true
 }
 window.addEventListener('hashchange',sceneLink);
+const directEntry=!!location.hash;
 if(!sceneLink())rooms.openLink();
+if(!directEntry&&!load('tour30',false)){
+ const controller=new AbortController();
+ const cancel=()=>controller.abort();
+ for(const event of ['pointerdown','keydown','wheel','touchstart','focusin','hashchange'])window.addEventListener(event,cancel,{capture:true,passive:true,signal:controller.signal});
+ setTimeout(()=>{
+  const idle=!controller.signal.aborted&&!dialog.open&&!scrollY&&!location.hash;
+  cancel();if(idle)guide()
+ },document.documentElement.classList.contains('debut')?1870:180)
+}
 })();
