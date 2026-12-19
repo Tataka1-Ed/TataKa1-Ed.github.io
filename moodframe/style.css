@@ -1678,6 +1678,44 @@ dialog:has([data-page=reel]){width:min(890px,95vw);overflow-x:hidden}
 }
 
 
+/* Reveal the first pick in layers, without delaying the controls or a swipe. */
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #panel[data-page=film] .result.first-print .featured .print{
+   animation:unmaskPrint .62s cubic-bezier(.16,.76,.2,1) backwards
+ }
+ body:not(.still) .first-print .identity #panel-title{
+   animation:focusName .45s .08s cubic-bezier(.2,.74,.21,1) backwards
+ }
+ body:not(.still) .first-print :is(.identity .meta,.identity .english,.timing,.why,.synopsis){
+   animation:castLine .44s .12s ease-out backwards
+ }
+ body:not(.still) .first-print .timing{animation-delay:.16s}
+ body:not(.still) .first-print .synopsis{animation-delay:.19s}
+ body:not(.still) .first-print .why{animation-delay:.22s}
+ @keyframes unmaskPrint{
+   0%{clip-path:inset(48% 0 48%);transform:perspective(920px) rotateY(-12deg) scale(1.09);filter:brightness(1.28)}
+   58%{clip-path:inset(0);filter:brightness(1.04)}
+   100%{clip-path:inset(0);transform:perspective(920px) rotateY(0deg);filter:brightness(1)}
+ }
+ @keyframes focusName{from{filter:blur(5px);opacity:.25;translate:0 8px}}
+ @keyframes castLine{from{opacity:.26;translate:0 7px}}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ body:not(.still) #panel .result .featured .print{
+   transform:perspective(1050px) rotateX(var(--pitch,0deg)) rotateY(var(--turn,0deg));
+   transition:transform .34s ease-out,box-shadow .35s
+ }
+ body:not(.still) #panel .result .featured:hover .print{
+   transition-duration:.12s;box-shadow:0 14px 32px #0009
+ }
+ body:not(.still) #panel .result .featured:after{
+   content:'';pointer-events:none;position:absolute;inset:0;border-radius:6px;
+   background:radial-gradient(ellipse farthest-corner at var(--hot-x,50%) var(--hot-y,50%),#fff8c638,transparent 58%);
+   mix-blend-mode:screen;opacity:0;transition:opacity .3s
+ }
+ body:not(.still) #panel .result .featured:hover:after{opacity:1}
+}
+
 
 /* The opening print. All three negatives are already used in the main stage. */
 .overture{display:none}
@@ -2057,4 +2095,155 @@ html:lang(en) #projector h1 b:first-child:after{width:52%;height:.095em;bottom:-
  @keyframes openTracking{from{letter-spacing:.04em;opacity:0}65%{opacity:1}}
  @keyframes pushFilm{from{scale:1.14}to{scale:1}}
  @keyframes frameScan{0%{left:4%;opacity:0}45%{opacity:.6}95%,100%{left:96%;opacity:0}}
+}
+
+/* A moving viewfinder cut out of the cinema screen. */
+html.guiding{overflow:hidden;scroll-behavior:auto}
+.guiding #projector :is(.topline,.intro,.searchline,#wander,.navitem,.bottomline){animation:none!important}
+.guiding #projector .lit-control{opacity:1}
+#coach{
+ --gold:#ffb589;--glow:#ff7849;--cue-text:#fff5e4;
+ position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;
+ padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;
+ color:var(--cue-text);overflow:hidden;animation:none;touch-action:pan-y pinch-zoom
+}
+#coach::backdrop{background:transparent;backdrop-filter:none;animation:none}
+.viewfinder{
+ position:absolute;border-radius:14px;
+ box-shadow:0 0 0 200vmax rgba(2,7,7,.74),inset 0 0 0 1px #ffc6a24a;
+ isolation:isolate;cursor:pointer
+}
+#coach[data-step="1"] .viewfinder{border-radius:50%}
+#coach[data-step="2"] .viewfinder{border-radius:21px}
+#cueTry{
+ position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;isolation:isolate;
+ box-shadow:0 0 35px #ff8e4538,0 0 9px #ffab6e33;outline-offset:5px;
+ transition:box-shadow .2s
+}
+#cueTry:hover{box-shadow:0 0 31px #f876476e,0 0 6px #fb8056b3}
+#cueTry i{
+ --mark:2px solid #ffbd92;
+ position:absolute;width:15px;height:15px;top:-2px;left:-2px;
+ border-left:var(--mark);border-top:var(--mark);border-top-left-radius:8px;
+ filter:drop-shadow(0 0 4px #ff7a3b99)
+}
+#cueTry i:nth-child(2){left:auto;right:-2px;transform:rotate(90deg)}
+#cueTry i:nth-child(3){top:auto;bottom:-2px;transform:rotate(-90deg)}
+#cueTry i:nth-child(4){inset:auto -2px -2px auto;transform:rotate(180deg)}
+#coach[data-step="1"] #cueTry i{display:none}
+#coach[data-step="1"] #cueTry{border:2px solid var(--gold)}
+#cueArrow{position:absolute;inset:0;width:100%;height:100%;color:#ffc299;stroke-width:2.2;pointer-events:none;overflow:visible}
+#cueArrow path{stroke-dasharray:1;stroke-dashoffset:0}
+.cueNote{
+ position:absolute;isolation:isolate;width:min(372px,100% - 32px);padding:8px 21px 13px;
+ background:linear-gradient(126deg,#27332ff7,#111b19fa 59%);
+ box-shadow:0 12px 52px #02070468,0 1px 3px #09080544,inset 0 0 0 1px #ffddb133;
+ border-radius:16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin
+}
+.cueNote:before{
+ position:absolute;content:'';inset:0;pointer-events:none;z-index:-1;
+ background:radial-gradient(ellipse at 0 0,#ff8d5d1a,transparent 55%);
+ border-radius:inherit;border-top:1px solid #f8ceb254
+}
+.cueTop,.cueActions,#cueSteps{display:flex;align-items:center}
+.cueTop{gap:11px;min-height:42px}
+.cueLabel{
+ display:flex;gap:10px;align-items:center;white-space:pre;
+ color:#ffc099;letter-spacing:.09em;font:550 .72rem/1.3 var(--mono);margin-right:auto
+}
+.cueLabel:before{
+ content:'';display:block;width:19px;height:12px;
+ transform:skew(-23deg);background:repeating-linear-gradient(90deg,#ff8659 0 4px,transparent 4px 7px)
+}
+.cueTop button{color:#fff2dccc;min-height:40px;min-width:39px;font-size:.88rem}
+.cueTop [data-switch]{font:500 .8rem var(--mono);letter-spacing:.02em;color:#ddd8c8}
+#cueSkip{color:#f4eadd;gap:11px;white-space:nowrap}
+#cueSkip:before{content:'';height:13px;width:1px;background:#ffffff40}
+.cueTop button:hover,#cueSkip:hover{color:var(--gold)}
+#cueTitle{
+ font:600 clamp(1.4rem,3.4vw,1.7rem)/1.36 var(--song);
+ margin:4px 0 8px;letter-spacing:.025em;text-wrap:pretty
+}
+:lang(en) #cueTitle{font-family:Georgia,serif;font-weight:400;letter-spacing:-.018em;line-height:1.17}
+#cueText{font-size:.955rem;line-height:1.64;color:#e1ded5;text-wrap:pretty}
+.cueActions{margin-top:15px;padding-top:12px;gap:7px;border-top:1px dashed #f0d3af3b}
+#cuePrev{width:38px;height:42px;justify-content:flex-start;color:#f5e3d3}
+#cuePrev:disabled{opacity:.24}
+#cuePrev svg{width:23px;height:23px}
+#cueSteps{margin-right:auto}
+#cueSteps button{height:44px;width:24px}
+#cueSteps button:after{content:'';width:12px;height:5px;background:#ffffff38;border-radius:3px;transition:width .3s,background .26s}
+#cueSteps [aria-current]:after{width:21px;background:var(--gold)}
+#cueSteps button:hover:after{background:#ffca9e}
+#cueNext{
+ min-height:44px;min-width:107px;background:var(--glow);color:#160f09;position:relative;
+ font-weight:600;font-size:.935rem;line-height:1.2;white-space:nowrap;
+ padding:10px 16px;border-radius:9px;overflow:hidden
+}
+#cueNext svg{width:16px;height:16px;stroke-width:2}
+#cueNext [data-icon=back]{transform:rotate(180deg)}
+#cueNext:hover{background:#ff956d;box-shadow:0 0 24px #ff774527}
+@media(max-width:480px){
+ .cueNote{padding:5px 17px 12px}
+ #cueTitle{margin-top:1px}
+ #cueText{font-size:.93rem}
+ .cueActions{padding-top:9px;margin-top:12px}
+}
+@media(max-width:360px){
+ .cueNote{padding-inline:14px}
+ .cueTop{gap:6px}
+ #cueNext{padding-inline:11px;min-width:95px}
+ #cuePrev{width:27px}
+ .cueLabel{font-size:.69rem;gap:7px}
+ #cueSteps button{width:21px}
+}
+@media(max-height:470px){
+ .cueNote{padding:2px 15px 6px;width:min(470px,100% - 32px)}
+ .cueTop,.cueTop button{min-height:33px}
+ #cueTitle{font-size:1.18rem;margin:0 0 3px}
+ #cueText{font-size:.87rem;line-height:1.4}
+ .cueActions{padding-top:4px;margin-top:6px}
+ #cueNext{min-height:38px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #coach[open] .viewfinder{animation:irisIn .62s cubic-bezier(.18,.66,.25,1) both}
+ body:not(.still) #coach[open] .cueNote{animation:cueOpen .42s .04s cubic-bezier(.16,.8,.22,1) both}
+ body:not(.still) #coach.travel .viewfinder{
+   transition-property:top,left,width,height,border-radius;
+   transition-duration:.43s;transition-timing-function:cubic-bezier(.23,.78,.21,1)
+ }
+ body:not(.still) #coach[open] #cueTry:before{
+   content:'';position:absolute;inset:0;pointer-events:none;border:1px solid var(--gold);
+   border-radius:inherit;animation:cueHalo 2.2s .63s ease-out 2 both
+ }
+ body:not(.still) #coach[open] #cueNext:after{
+   content:'';position:absolute;inset:-30% 0;pointer-events:none;
+   background:linear-gradient(98deg,transparent 26%,#fff0d766,transparent 74%);
+   animation:cueGlint .86s .78s ease-in-out both
+ }
+ body:not(.still) #cueNext:hover [data-icon]{translate:3px;transition:translate .2s}
+ @keyframes cueOpen{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+ @keyframes cueHalo{0%{opacity:0}15%{opacity:.65}70%,100%{opacity:0;inset:-9px}}
+ @keyframes cueGlint{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+}
+
+/* The first light pulls in to the live search field, then settles. */
+#cueNext:focus-visible{outline:1px solid #ffbe98a6;outline-offset:3px}
+.guiding #request .searchline.lit-control input::placeholder{color:#fff3df}
+.guiding #projector #wander.lit-control .contact i:not(:last-child){transform:translateX(calc(var(--side)*8%)) rotate(calc(var(--side)*21deg))}
+.guiding #projector #wander.lit-control .contact i:last-child{transform:translateY(-8%) rotate(-2deg) scale(1.06)}
+@media(max-width:360px){
+ .cueLabel{font-size:.65rem;letter-spacing:.05em}
+ #cueText{font-size:.88rem}
+ #cueSkip:before{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .guiding body:not(.still) #projector .lens{animation:focusPull .94s cubic-bezier(.23,.74,.12,1) both}
+ .guiding body:not(.still) #request .searchline.lit-control .primary:before{animation:polish .86s .54s both}
+ .guiding body:not(.still) #pair.lit-control svg{animation:cuePair .65s .37s cubic-bezier(.2,.74,.25,1) both}
+ .guiding body:not(.still) #options.lit-control svg{animation:cueDial .58s .32s ease-out both}
+ @keyframes cuePair{0%{scale:.7}46%{scale:1.25}100%{scale:1}}
+ @keyframes cueDial{0%,100%{rotate:0}36%{rotate:-13deg;scale:1.12}68%{rotate:9deg}}
+ @keyframes focusPull{from{scale:1.055;filter:blur(3px)}to{scale:1;filter:blur(0)}}
+ @keyframes irisIn{from{opacity:0;scale:1.48}60%{opacity:1}to{opacity:1;scale:1}}
 }
