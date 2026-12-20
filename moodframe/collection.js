@@ -2937,7 +2937,7 @@ window.MF_EMBED={"dim":160,"words":"的 die the le for per van and les ga 在 in
    const parts=[f.synopsis,window.MF_EN[f.id][1],f.reason,[f.title,f.en,...f.tags,...f.traits].join(' '),...((notes[f.id]||'').match(/[一-鿿 ]+|[a-zA-Z ]+/g)||[])].filter(s=>s.trim()).map(encode);
    const terms=new Set(parts.flatMap(p=>[...p.terms]));
    for(const t of terms)df.set(t,(df.get(t)||0)+1);
-   const phrases=(notes[f.id]||"").match(/[一-鿿]{3,}/g)||[];
+   const phrases=[...new Set((notes[f.id]||"").match(/[一-鿿]{3,}/g))].sort((a,b)=>b.length-a.length);
    return {terms,phrases,parts:parts.map(p=>p.v).filter(Boolean)};
   });
   const themes=scenes.map(([zh,en,cn,eng,traits,goals])=>({zh,en,phrases:[cn,eng].map(encode),traits:traits.split(' '),goals:goals.split(' ')}));
@@ -3112,8 +3112,17 @@ window.MF_EMBED={"dim":160,"words":"的 die the le for per van and les ga 在 in
    for(const [t,w] of pairs)if(d.terms.has(t))lexical+=w;
    for(const part of d.parts)sim=Math.max(sim,dot(v,part));
    // A whole plot phrase is stronger than its scattered character pairs.
-   const phrase=!mood&&d.phrases.some(term=>clean.includes(term));
-   const evidence=sim+(phrase ? .34 : 0)+Math.min(.58,lexical/Math.max(6,maxWeight)*.72)+Math.min(.25,lexical*.023);
+   // Reward a second distinct clue, without counting substrings of the first twice.
+   let phraseBonus=0;
+   if(!mood){
+    let remaining=clean;
+    for(const term of d.phrases){
+     if(!remaining.includes(term))continue;
+     if(phraseBonus){phraseBonus+=.26;break}
+     phraseBonus=.34;remaining=remaining.replaceAll(term,' ');
+    }
+   }
+   const evidence=sim+phraseBonus+Math.min(.58,lexical/Math.max(6,maxWeight)*.72)+Math.min(.25,lexical*.023);
    peakLex=Math.max(peakLex,lexical);peak=Math.max(peak,evidence);
    strengths.push(evidence);
    let bonus=0;
@@ -9251,7 +9260,7 @@ var qrcode = function() {
    }
    function pin(){
      if(!running)return;
-     running=false;store('autoReel',false);played=0;meter.style.strokeDashoffset=100;labels();
+     running=false;store('autoReel',false);played=0;meter.style.strokeDashoffset=100;strip.style.removeProperty("--elapsed");shown=-1;labels();
    }
    cycle.onclick=()=>{
      if(running)pin();
@@ -9263,12 +9272,12 @@ var qrcode = function() {
      const n=(getScene()+d+3)%3;select(n,true,d);tabs[n].focus({preventScroll:true});
    };
    function tick(dt){
-     if(!running||!isMoving()||document.hidden||dialog.open||document.documentElement.classList.contains('guiding')||screenDrag||handoff||scrollY>root.clientHeight*.32||
+     if(!running||!isMoving()||document.hidden||dialog.open||document.documentElement.matches('.guiding,.grading')||screenDrag||handoff||scrollY>root.clientHeight*.32||
         !$('#mixPanel').hidden||root.querySelector('input:focus')||
         (matchMedia('(hover:hover)').matches&&root.querySelector('.scenes:hover,#sceneList:hover,#wander:hover,#quick:hover')))return;
      played+=dt;
      const mark=Math.floor(played/period*1000);
-     if(mark!==shown){meter.style.strokeDashoffset=100-mark/10;shown=mark}
+     if(mark!==shown){meter.style.strokeDashoffset=100-mark/10;strip.style.setProperty("--elapsed",mark/1000);shown=mark}
      if(played>=period)select((getScene()+1)%3,false,1);
    }
    // The moving edge is a cut between two intact frames. It tracks the finger
@@ -9289,7 +9298,7 @@ var qrcode = function() {
      edge.style.opacity=.65;edge.style.transform=offset(d,v);
    }
    function transition(old,n,d){
-     played=0;meter.style.strokeDashoffset=100;
+     played=0;meter.style.strokeDashoffset=100;strip.style.removeProperty("--elapsed");shown=-1;
      if(!isMoving()||!edge.animate){reset();return}
      const v=screenDrag?.value||0;
      const pic=frames[n],duration=700-420*v;
@@ -9322,7 +9331,14 @@ var qrcode = function() {
    function endScene(e){
      const a=screenDrag;if(!a||a.id!==e.pointerId)return;
      if(e.type==='pointerup'&&a.d&&a.value*stage.clientWidth>Math.min(stage.clientWidth*.17,92))select((getScene()+a.d+3)%3,true,a.d);
-     else reset();
+     else if(a.d&&a.value&&isMoving()&&edge.animate){
+       // Let a short swipe ease back to its starting frame.
+       const pic=frames[(getScene()+a.d+3)%3],opts={duration:185+170*a.value,easing:ease,fill:'forwards'};
+       const motion=pic.animate([{clipPath:mask(a.d,a.value)},{clipPath:mask(a.d,0)}],opts);
+       handoff=motion;
+       edge.animate([{opacity:.65,transform:offset(a.d,a.value)},{opacity:0,transform:offset(a.d,0)}],opts);
+       motion.onfinish=()=>{if(handoff===motion)reset()};
+     }else reset();
      screenDrag=null;
    }
    stage.addEventListener('pointerdown',startScene);
@@ -9457,7 +9473,7 @@ var qrcode = function() {
        if(i===chosen)return;
        chosen=i;picks.position=i;
        const movie=picks.movies[i];
-       cards.forEach((card,j)=>{card.tabIndex=i===j?0:-1;card.setAttribute('aria-current',i===j);marks[j].classList.toggle('now',i===j)});
+       cards.forEach((card,j)=>{card.tabIndex=i===j?0:-1;card.setAttribute('aria-current',i===j);marks[j].setAttribute('aria-current',i===j)});
        const title=document.createElement('h3'),meta=document.createElement('span'),reason=document.createElement('p');
        title.textContent=I.title(movie);meta.textContent=I.format(movie);
        reason.textContent=picks.reason(movie);
@@ -9474,6 +9490,7 @@ var qrcode = function() {
      function seek(n){
        track.scrollTo({left:step*((n+cards.length)%cards.length),behavior:isMoving()?'smooth':'instant'});
      }
+     marks.forEach((b,i)=>b.onclick=()=>seek(i));
      track.onscroll=()=>{if(!frame)frame=requestAnimationFrame(render)};
      track.onkeydown=e=>{
        if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -10542,6 +10559,106 @@ window.MF.tones=[["#4bc8f2","#c7c754"],["#4bc8f2","#c78d54"],["#4b9ff2","#c7aa54
 })();
 
 ;
+// Film looks apply to the projection only. Keep the film data, UI and artwork intact.
+(() => {
+ 'use strict';
+ const looks=[
+   ['原片','Original','none'],
+   ['琥珀','Amber','sepia(.48) saturate(1.52) contrast(1.09) brightness(1.07)'],
+   ['靛蓝','Indigo','grayscale(.32) sepia(.34) hue-rotate(164deg) saturate(1.65) contrast(1.12)'],
+   ['银盐','Silver','grayscale(1) contrast(1.19) brightness(1.08)']
+ ];
+ const clean=value=>({
+   index:Number.isInteger(value?.index)&&looks[value.index]?value.index:0,
+   grain:Number.isFinite(value?.grain)?Math.max(0,Math.min(100,Math.round(value.grain))):40
+ });
+ if(typeof module!=='undefined'&&module.exports){module.exports={clean};return}
+ window.MF.installLooks=({$,root,t,load,store,scenes,getScene,select})=>{
+   const doc=document.documentElement,dlg=$('#darkroom'),button=$('#lookButton');
+   const screen=$('.screen'),shots=[...screen.querySelectorAll('.shot')];
+   const noise=$('#lookNoise'),compare=$('#lookCompare'),samples=$('.lookSwatches');
+   const wide=matchMedia('(min-width:1060px)');
+   function place(){
+     if(wide.matches)$('.browse').append(button);
+     else $('.hero').prepend(button)
+   }
+   wide.addEventListener('change',place);place();
+   let saved=clean(load('look',null)),draft=null,originalScene=0;
+   function paint({index,grain}){
+     screen.style.setProperty('--print-filter',looks[index][2]);
+     screen.style.setProperty('--density',grain/100);
+   }
+   function label(){
+     button.querySelector('span').textContent=t('调色','Looks');
+     button.title=t('胶片调色','Film looks')+' · '+t(...looks[saved.index].slice(0,2));
+     button.setAttribute('aria-label',button.title);
+     button.dataset.print=saved.index;
+   }
+   const swatches=looks.map(([cn,en,filter],index)=>{
+     const b=document.createElement('button'),img=new Image();
+     img.alt='';img.style.filter=filter;b.type='button';
+     b.append(img,document.createElement('span'));samples.append(b);
+     b.onclick=()=>{draft.index=index;preview()};
+     return b
+   });
+   function frame(){
+     const n=getScene(),src=shots[n].getAttribute('src');
+     $('.lookScene small').textContent='0'+(n+1)+' / 0'+scenes.length;
+     $('.lookScene b').textContent=t(scenes[n][1],scenes[n][2]);
+     for(const b of swatches)b.firstChild.src=src;
+   }
+   function preview(before=false){
+     compare.setAttribute('aria-pressed',before);
+     compare.textContent=before?t('看调色','After'):t('看原片','Before');
+     swatches.forEach((b,k)=>b.setAttribute('aria-pressed',k===draft.index));
+     noise.value=draft.grain;
+     noise.style.setProperty('--amount',noise.value+'%');
+     $('.lookGrain output').value=noise.value+'%';
+     paint(before?clean():draft);
+   }
+   function name(id,cn,en){
+     const b=$(id);b.setAttribute('aria-label',t(cn,en));b.title=t(cn,en)
+   }
+   function open(){
+     if(dlg.open||$('#coach').open)return;
+     originalScene=getScene();draft={...saved};
+     $('#lookTitle').textContent=t('胶片调色','Film looks');
+     $('#lookReset').textContent=t('恢复默认','Reset');
+     $('#lookApply span:last-child').textContent=t('应用调色','Apply look');
+     $('.lookGrain label').textContent=t('胶片颗粒','Grain');
+     samples.setAttribute('aria-label',t('色调','Film stock'));
+     swatches.forEach((b,k)=>b.lastChild.textContent=t(...looks[k].slice(0,2)));
+     name('#lookCancel','取消调色','Cancel changes');
+     name('#lookPrev','上一幕','Previous scene');name('#lookNext','下一幕','Next scene');
+     frame();preview();
+     window.scrollTo({top:0,behavior:'instant'});
+     doc.classList.add('grading');dlg.showModal();
+   }
+   function finish(apply){
+     if(!draft)return;
+     if(apply){
+       saved=clean(draft);store('look',saved);label()
+     }else if(getScene()!==originalScene)select(originalScene,false);
+     draft=null;paint(saved);doc.classList.remove('grading');
+     if(dlg.open)dlg.close()
+   }
+   const cancel=()=>finish(false);
+   dlg.oncancel=e=>{e.preventDefault();cancel()};
+   dlg.onclose=()=>{if(!dlg.open)cancel()};
+   $('#lookCancel').onclick=cancel;
+   $('#lookApply').onclick=()=>finish(true);
+   $('#lookReset').onclick=()=>{draft=clean();preview()};
+   compare.onclick=()=>preview(compare.getAttribute('aria-pressed')!=='true');
+   noise.oninput=()=>{draft.grain=noise.valueAsNumber;preview()};
+   function move(d){select((getScene()+d+scenes.length)%scenes.length,false,d);frame()}
+   $('#lookNext').onclick=()=>move(1);
+   $('#lookPrev').onclick=()=>move(-1);
+   button.onclick=open;paint(saved);
+   return {open,label,cancel};
+ }
+})();
+
+;
 (() => {
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -10587,7 +10704,7 @@ $$('[data-icon]').forEach(i=>i.innerHTML=svg(i.dataset.icon));
 const root=$('#projector'),sound=window.MFSound,dialog=$('#modal'),panel=$('#panel'),query=$('#query');
 const act=(a,label,cl='outline',more='')=>'<button class="'+cl+'" data-action="'+a+'" '+more+'>'+label+'</button>';
 const narrow=matchMedia('(max-width:670px)');
-function hint(){query.placeholder=narrow.matches?t('说个情节或心情…','Plot or mood…'):t('试试「火车上相遇的两个人，在维也纳散步」','Try “two strangers walking through Vienna after meeting on a train”')}
+function hint(){query.placeholder=narrow.matches?t('说个情节或心情…','Plot or mood…'):t('试试「两个陌生人夜游维也纳」','Try “two strangers in Vienna”')}
 I.start(repaint);
 hint();narrow.addEventListener('change',hint);
 const load=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('mf2-'+name))??fallback}catch{return fallback}};
@@ -10603,6 +10720,7 @@ const scenes=[['night','雨夜的士','MIDNIGHT TAXI'],['train','夏日列车','
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let scene=0, muted=true, moving=!reduce.matches&&!load('paused',false);
 const projection=window.MF.installProjection({root,dialog,panel,icon,getScene:()=>scene,select:setScene,isMoving:()=>moving,load,store});
+const looks=window.MF.installLooks({$,root,t,load,store,scenes,getScene:()=>scene,select:setScene});
 const grain=$('#grain'),ctx=grain.getContext('2d');
 function texture(){
  grain.width=900;grain.height=640;
@@ -10967,7 +11085,7 @@ function masthead(){
  $('#tonight').lastElementChild.textContent=t('今晚三选','Top three');
  $('#welcomeAgain').textContent=t('重播片头与引导','Replay opening and tour');
  $('#guide').title=t('选片指南','Quick tour');$('#guide').setAttribute('aria-label',$('#guide').title);
- sceneText();hint();updateMotion();$('#holdHint').textContent=t('长按预览','Hold to preview');
+ sceneText();looks.label();hint();updateMotion();$('#holdHint').textContent=t('长按预览','Hold to preview');
  label(full,document.fullscreenElement?'退出全屏':'全屏');
 }
 let changing=false;
@@ -11564,23 +11682,79 @@ function ticket(state){
  planner.attach(state);
  ticketInfo={f,date,schedule,id,pair,start};if(!changing)sound.cue('print')
 }
-function download(){
- const {f,date,schedule,id,pair}=ticketInfo;
+// Render paper and ink separately so the photograph retains its original colours.
+function stock(c,f){
+ const [light,rim]=window.MF.tones?.[f.id]||['#c47b59','#518484'];
+ c.save();
+ const cloth=c.createLinearGradient(0,0,1200,780);
+ cloth.addColorStop(0,light+'49');cloth.addColorStop(.56,'#061312');cloth.addColorStop(1,rim+'38');
+ c.fillStyle='#091311';c.fillRect(0,0,1200,780);
+ c.fillStyle=cloth;c.fillRect(0,0,1200,780);
+ c.strokeStyle='#fff0c380';c.lineWidth=1;c.strokeRect(21.5,21.5,1157,737);
+ for(let i=0;i<45;i++){
+   c.fillStyle='#fff3ca44';c.fillRect(66+24*i,31,12,6);c.fillRect(66+24*i,743,12,6);
+ }
+ const shape=new Path2D();
+ shape.moveTo(50,50);shape.lineTo(1150,50);shape.lineTo(1150,537);
+ shape.arc(1150,562,25,-Math.PI/2,Math.PI/2,true);shape.lineTo(1150,730);
+ shape.lineTo(50,730);shape.lineTo(50,587);shape.arc(50,562,25,Math.PI/2,-Math.PI/2,true);shape.closePath();
+ c.shadowColor='#030807b0';c.shadowBlur=16;c.shadowOffsetY=7;
+ const paper=c.createLinearGradient(50,0,1090,720);
+ paper.addColorStop(0,'#efdebc');paper.addColorStop(.37,'#fff4dc');paper.addColorStop(.91,'#efdfc1');paper.addColorStop(1,'#f7eacf');
+ c.fillStyle=paper;c.fill(shape);
+ c.shadowColor='transparent';c.clip(shape);
+ c.fillStyle='#73391b09';c.fillRect(50,562,1100,168);
+ c.strokeStyle='#99582a21';c.lineWidth=1.25;
+ for(let j=0;j<32;j++){
+   c.beginPath();c.ellipse(1105,125,139+j*6,88+j*3,-.51,0,Math.PI*2);c.stroke();
+ }
+ // Repeatable flecks from a small tile. No per-pixel work on the artwork.
+ const tile=document.createElement('canvas');tile.width=tile.height=163;
+ const grain=tile.getContext('2d');
+ let seed=3083;
+ function sample(){seed=(seed*16807)%2147483647;return seed/2147483647}
+ for(let i=0;i<7200;i++){
+   grain.fillStyle=i%2?'#fffcec64':'#7f472218';
+   grain.fillRect(sample()*163,sample()*163,.5+sample()*1.8,1.2);
+ }
+ c.fillStyle=c.createPattern(tile,'repeat');c.fillRect(50,50,1100,680);
+ c.strokeStyle='#a26d3b70';c.lineWidth=1.4;c.strokeRect(68,73,1064,639);
+ c.fillStyle='#ab3d24';c.fillRect(50,50,1100,11);
+ c.restore();
+}
+async function download(){
+ const info=ticketInfo,{f,date,schedule,id,pair}=info;
+ const art=$('.ticketArt img'),button=$('[data-action=download]');
+ // The Pages build assigns src only after a poster pack arrives.
+ if(art&&!art.naturalWidth&&(!art.complete||!art.hasAttribute('src'))){
+   button.disabled=true;button.setAttribute('aria-busy','true');
+   try{
+     await new Promise(resolve=>{
+       function done(){
+         clearTimeout(timer);art.removeEventListener('load',done);art.removeEventListener('error',done);resolve()
+       }
+       const timer=setTimeout(done,2500);
+       art.addEventListener('load',done);art.addEventListener('error',done);
+     });
+   }finally{button.disabled=false;button.removeAttribute('aria-busy')}
+   if(!dialog.open||!button.isConnected||ticketInfo!==info)return;
+ }
  const cv=document.createElement('canvas');cv.width=1200;cv.height=780;
- const c=cv.getContext('2d');c.fillStyle='#10211e';c.fillRect(0,0,1200,780);c.fillStyle='#f2e5ca';c.fillRect(50,50,1100,680);
+ const c=cv.getContext('2d');stock(c,f);
  function line(text,x,y,font,color='#152420',align='left',width=950){c.fillStyle=color;c.textAlign=align;c.font=font;c.fillText(text,x,y,width)}
  // File URLs may taint a canvas. Keep the printed edition available offline.
- const art=$('.ticketArt img');
  const photo=art?.complete&&art.naturalWidth>0&&(location.protocol!=='file:'||art.currentSrc.startsWith('data:image/'));
  const red='#a8391f',ink='#152420';
- c.fillStyle=red;c.fillRect(50,50,1100,12);
- line('幕间    M O O D F R A M E',110,140,'bold 34px sans-serif','#b04425');
- c.save();c.translate(977,120);c.rotate(-.055);c.strokeStyle=red;c.lineWidth=4;c.strokeRect(-112,-31,224,62);
+
+ line('幕间    M O O D F R A M E',110,129,'bold 32px sans-serif',red);
+ c.save();c.translate(977,126);c.rotate(-.055);c.strokeStyle=red;c.lineWidth=4;c.strokeRect(-112,-31,224,62);
  line(pair?'ADMIT TWO':'ADMIT ONE',0,11,'bold 32px monospace',red,'center');c.restore();
  const x=photo?335:110;
  if(photo){
    const scale=Math.max(190/art.naturalWidth,285/art.naturalHeight);
    const w=190/scale,h=285/scale;
+   c.save();c.fillStyle='#fffae8';c.shadowColor='#44271055';c.shadowBlur=12;c.shadowOffsetY=5;
+   c.fillRect(104,157,202,297);c.restore();
    c.drawImage(art,(art.naturalWidth-w)/2,(art.naturalHeight-h)/2,w,h,110,163,190,285);
  }
  const name=I.title(f),font='bold 86px "Songti SC",Georgia,serif';
@@ -11603,10 +11777,10 @@ function download(){
  line(date,110,514,'bold 35px monospace',ink,'left',255);
  line(schedule,596,514,'35px monospace',ink,'center',397);
  line(f.mins+' MIN',1090,514,'bold 35px monospace',red,'right',215);
- c.setLineDash([10,10]);c.strokeStyle='#83745a';c.lineWidth=2;c.beginPath();c.moveTo(50,562);c.lineTo(1150,562);c.stroke();
- for(const x of [50,1150]){c.fillStyle='#10211e';c.beginPath();c.arc(x,562,25,0,Math.PI*2);c.fill()}
+ c.setLineDash([9,8]);c.strokeStyle='#83745a';c.lineWidth=2;c.beginPath();c.moveTo(79,562);c.lineTo(1121,562);c.stroke();
+ c.fillStyle=ink;
  for(let x=110;x<545;){const width=2+(x*13%11);c.fillRect(x,610,width,62);x+=width+4+(x%5)}
- line(id,1090,641,'34px monospace',ink,'right');
+ line(id,1090,637,'bold 34px monospace',ink,'right',485);
  line(t('观影纪念票 · 不作入场凭证','SOUVENIR · NOT VALID FOR ADMISSION'),1090,685,'22px monospace','#776249','right',435);
  const link=document.createElement('a');link.download=t(pair?'幕间双人票-':'幕间-','Moodframe-')+I.title(f)+'-'+date+'.png';link.href=cv.toDataURL();link.click();
 }
@@ -11693,7 +11867,7 @@ $('#sceneList').onclick=()=>{
    const body=heading(picks.name(),t('场景片单','SCENE COLLECTION'))+'<section class="marquee" data-season="'+scenes[scene][0]+'"><p class="reel-sub">'+html(picks.description())+'</p>'+
    '<div class="arc" role="group" aria-label="'+t('横向滑动浏览电影','Scroll through the films')+'">'+cards+'</div>'+
    '<div class="dial"><button class="iconbtn" data-turn="-1" aria-label="'+t('上一部','Previous film')+'">'+icon('back')+'</button>'+
-   '<div id="marks" aria-hidden="true">'+'<i></i>'.repeat(picks.movies.length)+'</div>'+
+   '<div id="marks" role="group" aria-label="'+t('跳到影片','Jump to film')+'">'+picks.movies.map((f,i)=>'<button aria-label="'+(i+1)+' · '+html(I.title(f))+'" title="'+html(I.title(f))+'"></button>').join('')+'</div>'+
    '<button class="iconbtn" data-turn="1" aria-label="'+t('下一部','Next film')+'">'+icon('back')+'</button></div>'+
    '<div id="focusFilm" aria-live="polite"></div><div class="reel-actions"><button class="iconbtn" id="reelSave">'+icon('heart')+'</button>'+
    '<button class="primary" id="reelDetails">'+t('查看影片','Film details')+'</button></div></section>';
@@ -11878,6 +12052,13 @@ function playOpening(withGuide){
 }
 function sceneLink(){
  stopOpening?.();
+ looks.cancel();
+ if(location.hash==='#looks'){
+   history.replaceState(history.state,'',location.pathname+location.search);
+   if(dialog.open)dialog.close();
+   looks.open();
+   return true
+ }
  if(location.hash==='#plans'||location.hash.startsWith('#plan=')){
    const list=location.hash==='#plans';
    const plan=window.MF.showtimes.decode(location.hash,films);
