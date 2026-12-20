@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-market="cn">
 <head>
 <meta charset="utf-8">
-<meta name="application-name" content="Moodframe 3.8">
+<meta name="application-name" content="Moodframe 3.9">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d0c">
 <meta name="description" content="从今晚的心情或一部难忘的电影出发，为自己选一场私人放映。">
@@ -2716,6 +2716,214 @@ html.guiding{overflow:hidden;scroll-behavior:auto}
  #triFocus{padding:8px 0 3px}
 }
 
+/* Ambient light sampled from the focused film. The labels stay on a dark matte. */
+@property --film-light{syntax:'<color>';inherits:true;initial-value:#ec8358}
+@property --film-rim{syntax:'<color>';inherits:true;initial-value:#5f9896}
+#panel:is([data-page=side],[data-page=three]),.shortlist{
+ background:
+  radial-gradient(ellipse at 25% 0%,color-mix(in srgb,var(--film-light) 26%,transparent),transparent 58%),
+  radial-gradient(ellipse at 92% 24%,color-mix(in srgb,var(--film-rim) 21%,transparent),transparent 51%),#0d1414
+}
+#panel[data-page=film] .result:before{opacity:.36}
+#panel[data-page=film] .result:after{
+ background:linear-gradient(125deg,#07111133,#090f10cd 80%),
+ radial-gradient(ellipse at 23% 12%,color-mix(in srgb,var(--film-light) 38%,transparent),transparent 62%),
+ radial-gradient(ellipse at 0% 75%,color-mix(in srgb,var(--film-rim) 33%,transparent),transparent 54%)
+}
+#panel[data-page=film] .featured .print{box-shadow:0 12px 26px #0008,0 0 48px color-mix(in srgb,var(--film-light) 31%,transparent)}
+#panel[data-page=film] .identity .english{color:#ffeed9c9}
+#panel[data-page=reel] .arc{background:radial-gradient(ellipse at 50% 61%,color-mix(in srgb,var(--film-light) 52%,transparent),transparent 68%)}
+#panel[data-page=three] .tri-deck .tri-card[data-side="0"] .tri-select{box-shadow:0 0 0 1px #ffce9eaa,0 12px 20px #0005,0 0 50px color-mix(in srgb,var(--film-light) 41%,transparent)}
+#panel .shortlist{border-radius:14px;background-color:transparent}
+#panel .shortlist .choiceArt[aria-pressed=true]{box-shadow:0 0 0 1px #ffce9eaa,0 0 26px color-mix(in srgb,var(--film-light) 35%,transparent)}
+#panel[data-page=ticket]{background:radial-gradient(ellipse at 50% 41%,color-mix(in srgb,var(--film-light) 29%,transparent),transparent 75%),#101817}
+#triCompare,.compare-mode,#matchShare{gap:6px;font-size:.9rem;color:#ffd0ae;min-height:40px;white-space:nowrap;flex:none}
+#triCompare{margin-left:auto}
+#triCompare+#triShare{margin-left:0}
+#triCompare svg,.compare-mode svg,#matchShare svg,.compare-open svg{width:17px;height:17px}
+.shared-saved{display:flex;color:#ffcdac;align-items:center;gap:7px;font-size:14px;margin:7px 0 13px;overflow-wrap:anywhere}
+.shared-saved svg{width:18px;height:18px;fill:currentColor}
+.compare-tools{display:flex;align-items:center;gap:8px;margin:10px 0 16px;flex-wrap:wrap}
+#listBody .compare-tools #savedTonight{margin:0}
+#libinfo .compare-mode,#listBody .compare-mode{display:inline-flex;align-items:center;min-height:36px;padding:5px 11px;gap:6px;border:1px solid #efbf974f;border-radius:24px;color:#ffd0ab;background:#fda46a0a}
+#libinfo .compare-mode{margin-left:auto}
+#libinfo .compare-mode+#jump{margin-left:0}
+#libinfo .compare-mode[aria-pressed=true],#listBody .compare-mode[aria-pressed=true]{color:#181511;background:#ffd6ae}
+.compare-bar:not([hidden]){display:flex;align-items:center;flex:1 0 100%;gap:14px;padding:9px 0 4px;border-top:1px solid #f1d8bf25;max-width:100%;font-size:.91rem;color:#f6ddc6;line-height:1.3}
+#listBody .compare-bar:not([hidden]){position:sticky;top:0;background:#111816fa;z-index:4;padding:10px 0;margin-bottom:12px}
+.compare-slots{display:flex;gap:10px;align-items:center}
+.compare-slots>button,.compare-slots>span{display:grid;place-items:center;position:relative;width:36px;height:50px;border-radius:5px;box-shadow:0 3px 8px #0004}
+.compare-slots>span{border:1px dashed #dbc6ab4a;color:#dbc6ab97;font:11px var(--mono)}
+.compare-slots img{position:absolute;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.compare-slots i{display:grid;place-items:center;width:18px;height:18px;background:#17211fee;color:#ffdfbe;border:1px solid #af9c83;border-radius:50%;position:absolute;top:-5px;right:-5px}
+.compare-slots i svg{width:12px;height:12px}
+.compare-bar .compare-open{flex:none;margin-left:auto;gap:3px;border-radius:25px;background:#ffbe90;color:#21160f;padding:8px 12px 8px 16px;min-height:39px;font-weight:600}
+.compare-bar .compare-open:disabled{opacity:.43}
+.choosing .movie .cover:after{content:attr(data-number);position:absolute;display:grid;place-items:center;inset:8px auto auto 8px;width:32px;height:32px;font:500 19px/1 system-ui;border-radius:50%;background:#0f1514d9;color:#fff6e4;border:1px solid #fff4e1a1;z-index:2}
+.choosing .movie[aria-pressed=true] .cover{outline:2px solid #ffc590;outline-offset:2px}
+.choosing .movie[aria-pressed=true] .cover:after{color:#21160f;background:#ffc590;border-color:transparent;font:600 16px var(--mono)}
+.choosing .movie[aria-pressed=true] strong{color:#ffc590}
+.choosing .movie{scroll-margin-top:174px}
+#modal:has([data-page=side]){width:min(800px,94vw);background:#0d1414}
+#panel[data-page=side]{padding:22px clamp(20px,4vw,38px) 0}
+#panel[data-page=side] .panel-head{margin:0;min-height:40px}
+#panel[data-page=side] #panel-title{margin:8px 0 0;font:500 clamp(24px,3vw,34px)/1.3 var(--song)}
+.match-head,.match-foot>div{display:flex;align-items:center;gap:10px}
+.match-head{justify-content:space-between;font-size:15px;color:#dfd0bf;margin:2px auto 12px}
+.match-grid{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:clamp(12px,2vw,20px)}
+.match-body[style*="--count:2"]{max-width:540px;margin-inline:auto}
+.match-card{min-width:0;display:grid;grid-template-rows: auto 2.8em auto auto auto auto auto 1fr;align-content:start;justify-items:start;align-items:start;gap:5px;border-radius:9px;overflow-wrap:anywhere;text-align:left;line-height:1.4}
+.match-image{display:block;position:relative;justify-self:stretch;height:clamp(162px,29svh,298px);background:#121817;border-radius:10px;box-shadow:0 4px 12px #0005}
+.match-image img{width:100%;height:100%;display:block;border-radius:inherit;object-fit:cover;object-position:50% 32%}
+.match-image i{position:absolute;right:8px;top:8px;background:#0c0f10ae;color:transparent;display:grid;place-items:center;width:26px;height:26px;border:1px solid #fffa;border-radius:50%;box-shadow:0 1px 6px #0003}
+.match-image i svg{width:17px;height:17px;stroke-width:2.4px}
+.match-image small{position:absolute;bottom:5px;left:5px;border-radius:4px;background:#09100efa;color:#f9d9b9;font-size:12px;padding:3px 7px}
+.match-card[aria-pressed=true] .match-image{outline:2px solid #ffd1a8;outline-offset:3px;box-shadow:0 0 32px color-mix(in srgb,var(--film-light) 34%, transparent)}
+.match-card[aria-pressed=true] .match-image i{background:#ffd1a8;border-color:transparent;color:#201810}
+.match-card[aria-pressed=false] .match-image img{filter:brightness(.78)}
+.match-card strong{align-self:center;font:600 1rem/1.3 var(--song);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.match-card[aria-pressed=true] strong{color:#ffdab3}
+.match-meta,.match-mood,.match-end,.delta{display:block;font-size:.84rem;line-height:1.45;color:#c7c8bd;font-variant-numeric:tabular-nums}
+.match-time{font-weight:600;font-variant-numeric:tabular-nums;margin-top:5px;color:#ffeddb}
+.match-track{position:relative;display:block;width:100%;height:4px;background:#ffffff16;border-radius:5px;overflow:hidden;margin:1px 0 3px}
+.match-track i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--film-light) 54%,#fff6dd);border-radius:inherit;transform-origin:left}
+.match-grid .match-end{margin:0;padding:0;white-space:normal;color:#e5d6c6;font-family:inherit;letter-spacing:0}
+.match-mood{margin-top:5px;font-size:13px}
+.delta{color:#c0b6ac}
+.delta.fastest{color:#9be4c0}
+.match-more{border-top:1px solid #ffffff20;margin-top:14px}
+.match-more summary{font-size:14px;cursor:pointer;color:#efd5be;min-height:44px;line-height:44px}
+.match-more p,.match-more small{font-size:14px;margin:0 0 12px;line-height:1.55;overflow-wrap:anywhere}
+.match-more small{display:block;color:#e4b890;font-size:13px}
+.match-foot{position:sticky;bottom:0;background:#0d1414f5;border-top:1px solid #fff2;padding:10px 0 max(14px,env(safe-area-inset-bottom));box-shadow:0 -8px 12px #0d141430;z-index:2}
+#match-title{font-size:14px;display:block;color:#ffdfbf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:8px}
+.match-foot>div{justify-content:flex-end}
+.match-foot button{min-height:42px;font-size:.94rem;gap:5px}
+.match-foot .heart{margin-right:auto;color:#ffc296}
+@media(max-width:640px){
+ #libinfo .compare-mode{font-size:13px;padding-inline:8px}
+ .compare-mode svg{width:14px;height:14px}
+ .compare-bar:not([hidden]){gap:9px;font-size:13px}
+ .compare-slots{gap:8px}
+ .compare-slots>button,.compare-slots>span{width:30px;height:43px}
+ .compare-bar .compare-open{padding-inline:10px;font-size:13px}
+ .compare-bar .compare-open svg{width:14px}
+ .compare-bar .compare-open [data-icon]{display:none}
+ #modal:has([data-page=side]){width:100vw;max-height:100dvh;border-radius:0;border:0}
+ #panel[data-page=side]{padding:12px 5vw 0}
+ #panel[data-page=side] #panel-title{margin:3px auto 0}
+ .match-head{font-size:14px;margin:0 0 12px}
+ .match-card{gap:4px;grid-template-rows:auto 2.9em auto auto auto auto auto 1fr}
+ .match-image{height:auto;aspect-ratio:2/3}
+ .match-card strong{font-size:.93rem}
+ .match-time{font-size:14px}
+ .match-meta,.match-mood,.delta,.match-grid .match-end{font-size:12px}
+ .match-foot button{min-width:0!important;padding-inline:12px}
+ .match-foot .heart{padding-inline:0}
+ .match-more p,.match-more small{font-size:13px}
+ .match-more[open]{padding-bottom:6px}
+ #triCompare,#triShare{gap:3px;font-size:13px}
+ .tri-context{gap:8px}
+ .tri-context>span{font-size:14px}
+ #triCompare{color:#ffd6aa}
+ .posters.choosing.index-mode .movie .cover:after{inset:2px auto auto 2px;width:23px;height:23px;font-size:14px}
+}
+@media(max-width:365px){
+ .match-foot button{padding-inline:9px;font-size:14px}
+ .match-foot #matchTicket [data-icon],#triCompare [data-icon],#triShare [data-icon]{display:none}
+ .match-foot>div{gap:6px}
+ .match-grid{gap:10px}
+ #libinfo .compare-mode [data-icon]{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #panel:is([data-page=three],[data-page=side],[data-page=reel]),body:not(.still) .shortlist{transition:--film-light .65s ease,--film-rim .65s ease}
+ body:not(.still) .match-track i{animation:meterIn .63s cubic-bezier(.18,.74,.26,1) both}
+ body:not(.still) .match-card:nth-child(2) .match-track i{animation-delay:.06s}
+ body:not(.still) .match-card:nth-child(3) .match-track i{animation-delay:.12s}
+ body:not(.still) .match-card[aria-pressed=true] .match-image i,body:not(.still) .choosing .movie[aria-pressed=true] .cover:after{animation:stampIn .33s cubic-bezier(.22,.7,.1,1.45)}
+ body:not(.still) .match-image img{transition:filter .32s ease}
+}
+@keyframes meterIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes stampIn{from{opacity:.35;transform:scale(.61)}to{opacity:1;transform:scale(1)}}
+/* Keep the three films on the same baseline when names or regions wrap. */
+#libinfo .compare-bar{order:4}
+#libinfo .compare-mode+#jump{order:2}
+#libinfo:has(.compare-mode[aria-pressed=true]) #libCount{min-width:0}
+#libinfo .compare-mode[aria-pressed=true]{padding-inline:10px}
+@media(max-width:480px){
+ #libinfo:has(#toFilters:not([hidden])):has(.compare-mode[aria-pressed=true]) #libCount{display:none}
+ #libinfo .compare-mode[aria-pressed=true] [data-icon]{display:none}
+}
+.match-card .match-meta{min-height:2.9em}
+.match-image small[hidden],.shared-saved[hidden]{display:none}
+@supports(grid-template-rows:subgrid){
+ .match-grid:has(.match-card){row-gap:5px}
+ .match-grid .match-card{grid-row:span 8;grid-template-rows:subgrid;row-gap:5px}
+ .match-card .match-meta{min-height:0}
+ .match-card strong{align-self:start;margin-top:5px}
+}
+/* Scene collection and pocket projector */
+#projector #sceneList{min-height:36px;border-radius:24px;border:1px solid #ffdfbf45;background:linear-gradient(118deg,#c77d482b,#231b1559),#0a0b0b77;padding:0 10px 0 14px;box-shadow:inset 0 1px #fff1,0 5px 16px #08040223;color:var(--reel-soft)}
+#projector #sceneList:after{display:none}
+#projector #sceneList:is(:hover,:focus-visible){border-color:var(--reel-soft);background-color:#171716b8}
+#sceneList .reel-arrow svg{width:15px;transform:translateX(0)}
+#sceneList:is(:hover,:focus-visible) .reel-arrow svg{transform:translateX(3px)}
+#projector #wander{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#wander .contact:before{content:'';position:absolute;inset:-36% -100%;pointer-events:none;background:radial-gradient(ellipse,color-mix(in srgb,var(--film-light) 37%,transparent),transparent 68%)}
+#wander .contact i{border-radius:5px;box-shadow:0 6px 10px #0009}
+#wander .contact i:first-child{transform:translate(-12%,2%) rotate(-20deg)}
+#wander .contact i:nth-child(2){transform:translate(12%,2%) rotate(20deg)}
+#projector #wander:is(:hover,:focus-visible,.charging,.trying) .contact i:not(:last-child){transform:translateX(calc(var(--side)*36%)) rotate(calc(var(--side)*25deg))}
+#wander.charging .contact i:last-child{transform:scale(1.16) translateY(-13%) rotate(-4deg)}
+#wander #holdHint{display:block;color:#f9e9d8;font-size:11px;letter-spacing:.06em;text-shadow:0 1px 8px #000}
+#wander.charging #holdHint:after{transition-duration:.5s}
+@media(min-width:851px) and (min-height:700px){
+ #projector #wander{--w:clamp(64px,5vw,90px);right:calc(var(--edge) + 12px);gap:9px}
+ #wander #holdHint{position:relative;opacity:.8}
+}
+@media(min-width:671px) and (max-height:699px){#wander #holdHint{display:none}}
+@media(max-width:670px) and (min-height:761px){
+ #projector #wander{--w:45px;left:calc(var(--edge) + 6px);gap:8px}
+}
+@media(max-width:500px){
+ #projector #sceneList{min-height:35px;padding:0 6px 0 10px;gap:4px}
+ #projector #sceneList [data-icon=stack] svg{width:15px}
+}
+@media(max-width:374px){
+ #projector #sceneList{font-size:12px;padding:0 6px 0 9px}
+ #projector #sceneList .reel-arrow{display:none}
+ #projector .intro .scene-heading .eyebrow:after{display:none}
+}
+#drawPreview:not([hidden]){
+ position:fixed;inset:0;z-index:101;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,2.65svh,28px);text-align:center;overflow:hidden;
+ background:radial-gradient(ellipse at 48% 35%,color-mix(in srgb,var(--film-light) 37%,transparent),transparent 62%),radial-gradient(ellipse at 88% 60%,color-mix(in srgb,var(--film-rim) 24%,transparent),transparent 61%),#040808e8;
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff5e4
+}
+.draw-strip{display:flex;gap:6px;width:min(72vw,350px);margin-bottom:1svh}
+.draw-strip i{height:3px;border-radius:4px;background:#fff3;flex:1}
+.draw-strip .here{background:#ffcf9f;box-shadow:0 0 9px #ffb5797a}
+.draw-posters{width:min(54vw,31svh,326px);position:relative;aspect-ratio:2/3;perspective:880px;isolation:isolate}
+.draw-posters img{display:block;object-fit:cover;border-radius:12px;width:100%;height:100%;box-shadow:0 12px 36px #000a}
+.draw-posters>img{position:absolute;inset:0;transform:translateX(-59%) scale(.79) rotateY(22deg) rotate(-9deg);filter:brightness(.53);z-index:-1}
+.draw-posters>img:last-child{transform:translateX(59%) scale(.79) rotateY(-22deg) rotate(9deg)}
+.draw-print{height:100%;position:relative;border:1px solid #ffecd599;border-radius:13px}
+.draw-print img{position:absolute;inset:0}
+.draw-info{width:min(85vw,540px)}
+.draw-info b{font:600 clamp(20px,3.6svh,34px)/1.3 var(--song);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.draw-info span{display:block;margin-top:9px;font-size:clamp(12px,3.6vw,16px);color:#ffddbd;font-variant-numeric:tabular-nums}
+#drawPreview small{display:block;padding:9px 16px;background:#080b0b66;border:1px solid #ffeddd40;border-radius:30px;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #drawPreview,body:not(.still) #wander{transition:--film-light .45s ease,--film-rim .45s ease}
+ body:not(.still) #wander:not(.charging) .contact i:last-child:after{animation:glint 9s 1.5s ease-in-out infinite}
+}
+@keyframes glint{0%,15%,100%{background-position:160% 50%;background-size:250% 100%}7%{background-position:0% 50%;background-size:250% 100%}}
+body:has(#modal[open] [data-page=side]) #notice{bottom:max(107px,calc(95px + env(safe-area-inset-bottom)))}
+@media(max-height:510px) and (orientation:landscape){
+ #drawPreview:not([hidden]){gap:8px}
+ .draw-posters{width:min(26svh,28vw)}
+ .draw-info b{-webkit-line-clamp:1}
+}
+
 #mf-boot{position:fixed;z-index:999;top:16%;left:50%;transform:translateX(-50%);background:#12201ff5;border:1px solid #ffffff40;border-radius:14px;padding:12px 18px;color:#fff3dd;text-align:center;max-width:92vw;width:max-content;font:14px/1.5 system-ui,sans-serif}#mf-boot button{color:#ff956c;padding:8px 10px;text-decoration:underline}#mf-boot[hidden],#mf-boot button[hidden]{display:none}
 </style>
 </head>
@@ -2831,7 +3039,7 @@ html.guiding{overflow:hidden;scroll-behavior:auto}
   <div class="intro">
    <div class="scene-heading">
     <div class="eyebrow"><i></i> MOOD CINEMA</div>
-    <button type="button" id="sceneList" aria-haspopup="dialog"><span data-icon="stack"></span><span id="sceneLabel"></span></button>
+    <button type="button" id="sceneList" aria-haspopup="dialog"><span data-icon="stack"></span><span id="sceneLabel"></span><span class="reel-arrow" aria-hidden="true" data-icon="next"></span></button>
    </div>
    <h1>今晚，<br>看哪一部<span>？</span></h1>
    <form id="request">
@@ -2912,7 +3120,7 @@ html.guiding{overflow:hidden;scroll-behavior:auto}
   </div>
   <p hidden id="platformHint">仅筛选已核实的香港区片源，资料更新于 2026.12.14。</p>
  </div>
-  <div id="libinfo"> <button id="toFilters" data-action="toShelf" aria-label="回到片库筛选" title="回到片库筛选"><span data-icon="tune"></span><span id="filterName"></span></button><span id="libCount" aria-live="polite"></span><button id="resetLib" hidden>清除筛选</button><button id="removeProgram" hidden></button><label id="jump" hidden><select id="pageNumber" aria-label="跳到片库页"></select></label></div>
+  <div id="libinfo"> <button id="toFilters" data-action="toShelf" aria-label="回到片库筛选" title="回到片库筛选"><span data-icon="tune"></span><span id="filterName"></span></button><span id="libCount" aria-live="polite"></span><button id="resetLib" hidden>清除筛选</button><button id="removeProgram" hidden></button><button type="button" class="compare-mode" data-literal></button><label id="jump" hidden><select id="pageNumber" aria-label="跳到片库页"></select></label><div class="compare-bar" data-literal hidden></div></div>
  <div class="posters" id="library"></div>
  <div id="libraryEnd"></div>
  <footer>
@@ -6979,10 +7187,11 @@ window.MF_EMBED={"dim":160,"words":"的 die the le for per van and les ga 在 in
  function attach(panel,opts,onFocus){
    const rail=panel.querySelector('.shortlist');
    if(!rail)return;
+   mf.lightFilm?.(rail,opts.active);
    let start;
    function focus(id){
     if(!opts.items.some(f=>f.id===id))return;
-    onFocus(id);opts.active=id;
+    onFocus(id);opts.active=id;mf.lightFilm?.(rail,id);
     const cards=[...rail.querySelectorAll('.choiceArt')];
     for(const card of cards)card.setAttribute('aria-pressed',Number(card.dataset.focusfilm)===id);
     const old=panel.querySelector('.featurette');
@@ -12411,6 +12620,7 @@ var qrcode = function() {
        reason.textContent=picks.reason(movie);
        details.replaceChildren(title,meta,reason);
        animate(details,[{opacity:.33,transform:'translateY(6px)'},{opacity:1,transform:'none'}],245);
+       mf.lightFilm?.(panel,movie.id);
        $('#reelSave').dataset.save=movie.id;updateSaved();
      }
      function measure(){
@@ -12475,9 +12685,10 @@ var qrcode = function() {
   const caption=button.querySelector('strong');
   const label=()=>{
     caption.textContent=t('漫游片库','Explore in 3D');
-    button.title=t('拖动画面，凭海报选电影','Drag the wall to choose by poster');
+    button.title=t('点击漫游片库，长按并滑动预览电影','Tap to explore, or hold and slide to preview films');
   };
   function fan(films){
+    if(films.length)mf.lightFilm(button,films[0].id);
     const order=[1,2,0];
     contact.innerHTML=order.map((n,i)=>films[n]?'<i style="--side:' +[-1,1,0][i]+'">'+cover(films[n],true)+'</i>':'').join('');
     if(moving())contact.querySelectorAll('img').forEach((p,i)=>p.animate([{opacity:.2,transform:'translateY(18%)'},{opacity:1,transform:'none'}],
@@ -12810,10 +13021,10 @@ var qrcode = function() {
       t('输入心情、片名或导演，点「开始选片」。你之前选的偏好也会保留。','Search by mood, title or director. Your current preferences still apply.'),
      t('输入选片条件','Start a search')],
     [t('给今晚留多少时间？','How much time do you have?'),
-     t('点这里限制片长、避开沉重剧情。想按散场时间挑电影？试试「今晚三选」。','Set a runtime or skip heavy stories here. To choose a finish time, try Top three.'),
+     t('在这里限制片长、避开沉重剧情。「今晚三选」还能按散场时间挑片，点「对比」并排看。','Limit runtime or skip heavy stories. In Top three, set a finish time or tap Compare to see films side by side.'),
      t('打开选片偏好','Set preferences')],
     [t('在海报里逛一逛','Explore in 3D'),
-     t('点这叠海报，拖动海报墙。遇到心动的电影，点正中间那张看详情。','Open the stack and drag the poster wall. Tap the poster in the middle to see the film.'),
+     t('轻点海报进入立体漫游。也可以长按这叠海报，左右滑动换片，松手看详情。','Tap the stack to explore in 3D. Or hold and slide across the posters, then release to see a film.'),
      t('进入立体漫游','Explore in 3D')],
     [t('两张票，一起选','Two seats, one film'),
      t('点「双人选片」，发个链接就能各自投票。只有一台手机，也能轮流盲投。','Tap For two to invite a friend. Vote on separate phones, or pass one phone between you to vote in secret.'),
@@ -13120,11 +13331,185 @@ var qrcode = function() {
 })();
 
 ;
+// Generated by tools/build-palette.py, indexed by film ID.
+window.MF.tones=[["#4bc8f2","#c7c754"],["#4bc8f2","#c78d54"],["#4b9ff2","#c7aa54"],["#f2c84b","#54aac7"],["#f2c84b","#c75470"],["#f24b4b","#5454c7"],["#f29f4b","#54c770"],["#4b9ff2","#c75470"],["#4b9ff2","#8dc754"],["#f2754b","#7054c7"],["#4bc8f2","#c77054"],["#4bc8f2","#c75454"],["#bb9978","#65939c"],["#75f24b","#c7aa54"],["#f29f4b","#8dc754"],["#f29f4b","#5470c7"],["#f24b4b","#54aac7"],["#4b75f2","#c754aa"],["#f2f24b","#5470c7"],["#f24b4b","#aac754"],["#f2754b","#548dc7"],["#f29f4b","#54aac7"],["#4b9ff2","#c75454"],["#f2754b","#aac754"],["#f2754b","#c754aa"],["#4bf2c8","#8dc754"],["#f24b4b","#548dc7"],["#f2754b","#8dc754"],["#f24b75","#54aac7"],["#c8f24b","#c77054"],["#f2754b","#8d54c7"],["#f29f4b","#70c754"],["#4bf2f2","#c75454"],["#f29f4b","#70c754"],["#4bf2c8","#c75454"],["#f29f4b","#70c754"],["#f2754b","#aac754"],["#4bc8f2","#c77054"],["#f2754b","#54c78d"],["#f24b4b","#548dc7"],["#f24b4b","#548dc7"],["#4bc8f2","#c7aa54"],["#75f24b","#c78d54"],["#f29f4b","#54c7aa"],["#f29f4b","#5454c7"],["#f29f4b","#54c7aa"],["#f29f4b","#5470c7"],["#f24b4b","#c7c754"],["#f2754b","#8d54c7"],["#f2754b","#54c770"],["#f29f4b","#548dc7"],["#f29f4b","#70c754"],["#75f24b","#54c7aa"],["#f24b4b","#c7c754"],["#c8f24b","#5470c7"],["#4b75f2","#c77054"],["#f29f4b","#54aac7"],["#f29f4b","#548dc7"],["#f2754b","#c754c7"],["#f24b4b","#c7c754"],["#f2754b","#5470c7"],["#f24b4b","#548dc7"],["#4b9ff2","#aac754"],["#4b9ff2","#54c78d"],["#4bf2f2","#c77054"],["#4bc8f2","#c75470"],["#f29f4b","#548dc7"],["#f2754b","#5470c7"],["#f24b4b","#54c78d"],["#4b9ff2","#c75454"],["#4bf2f2","#54c754"],["#f29f4b","#54aac7"],["#4b9ff2","#c77054"],["#f29f4b","#8dc754"],["#f2754b","#548dc7"],["#f29f4b","#548dc7"],["#f29f4b","#54c7aa"],["#f2c84b","#548dc7"],["#f2754b","#7054c7"],["#4b9ff2","#c7c754"],["#4b9ff2","#c77054"],["#f2754b","#54aac7"],["#bb9978","#65939c"],["#f29f4b","#54aac7"],["#f29f4b","#70c754"],["#f2754b","#c754aa"],["#4b4bf2","#c77054"],["#4b9ff2","#aa54c7"],["#f2c84b","#c75470"],["#4b75f2","#c77054"],["#f2c84b","#54aac7"],["#f2754b","#8dc754"],["#f2754b","#5454c7"],["#f2c84b","#70c754"],["#f29f4b","#70c754"],["#bb9978","#65939c"],["#4b9ff2","#c78d54"],["#f24b4b","#54aac7"],["#4b4bf2","#c7aa54"],["#4bc8f2","#c75470"],["#f2754b","#5470c7"],["#f29f4b","#7054c7"],["#f2754b","#aac754"],["#4b9ff2","#c77054"],["#f2c84b","#54c770"],["#f24b4b","#c7c754"],["#f24b9f","#54aac7"],["#f24b4b","#54c7c7"],["#f29f4b","#5470c7"],["#f29f4b","#54aac7"],["#f24b75","#c7aa54"],["#4bc8f2","#54c770"],["#4b9ff2","#c77054"],["#4b9ff2","#c78d54"],["#f29f4b","#5470c7"],["#f29f4b","#5470c7"],["#f29f4b","#70c754"],["#4b9ff2","#c77054"],["#f2c84b","#c75470"],["#f2754b","#aac754"],["#4bf29f","#8dc754"],["#f24b4b","#7054c7"],["#4b75f2","#c78d54"],["#f2754b","#8dc754"],["#f2754b","#aac754"],["#4bf275","#54aac7"],["#f29f4b","#54aac7"],["#4b4bf2","#c75470"],["#f2754b","#54aac7"],["#f2754b","#aac754"],["#f2754b","#aac754"],["#4b75f2","#c78d54"],["#f2754b","#548dc7"],["#4b9ff2","#c77054"],["#f2754b","#548dc7"],["#4b9ff2","#c75454"],["#4bc8f2","#c75454"],["#f24b4b","#5454c7"],["#f2c84b","#54c770"],["#f29f4b","#8dc754"],["#4b75f2","#aa54c7"],["#4bc8f2","#c77054"],["#4bf29f","#c75454"],["#f2c84b","#548dc7"],["#4b9ff2","#c78d54"],["#4bc8f2","#c78d54"],["#f2754b","#548dc7"],["#f2c84b","#54c7c7"],["#f2c84b","#54c754"],["#f24b4b","#aac754"],["#f24b4b","#8d54c7"],["#4b9ff2","#c75454"],["#f24b4b","#7054c7"],["#f2754b","#5470c7"],["#f2754b","#5454c7"],["#f24b4b","#5470c7"],["#f24b75","#c7aa54"],["#f29f4b","#54c7c7"],["#f2754b","#7054c7"],["#f2754b","#8d54c7"],["#f2754b","#548dc7"],["#f24b4b","#c7c754"],["#f2f24b","#54aac7"],["#f24b4b","#54aac7"],["#f29f4b","#c754c7"],["#f24b4b","#8dc754"],["#f29f4b","#54c770"],["#f29f4b","#54c7aa"],["#4b75f2","#c77054"],["#f2754b","#70c754"],["#f24b4b","#548dc7"],["#f29f4b","#54c7aa"],["#f24b4b","#54c7aa"],["#f2754b","#aac754"],["#f24b4b","#c7c754"],["#f24b4b","#54c78d"],["#f2754b","#70c754"],["#f2c84b","#c75470"],["#f24b4b","#c7c754"],["#f24b4b","#548dc7"],["#4b9ff2","#c77054"],["#f24b4b","#c7c754"],["#f24b4b","#7054c7"],["#f2c84b","#54aac7"],["#4bf24b","#c78d54"],["#4bc8f2","#c75454"],["#f29f4b","#8dc754"],["#f29f4b","#54c7c7"],["#f2754b","#5454c7"],["#f24bc8","#c77054"],["#f24b4b","#54c7c7"],["#f29f4b","#70c754"],["#f2f24b","#c75454"],["#f24b4b","#aac754"],["#4b75f2","#c75470"],["#4b75f2","#c75470"],["#f2754b","#548dc7"],["#f24b4b","#548dc7"],["#4bf2f2","#c78d54"],["#f24b4b","#5470c7"],["#f24b4b","#5470c7"],["#4b9ff2","#c77054"],["#f24bc8","#5470c7"],["#f2754b","#8dc754"],["#f2c84b","#548dc7"],["#f2c84b","#c75470"],["#f2c84b","#548dc7"],["#f2c84b","#54c7aa"],["#f2754b","#548dc7"],["#4b9ff2","#c77054"],["#f2f24b","#c75454"],["#f29f4b","#8dc754"],["#f24b4b","#c7c754"],["#f29f4b","#54aac7"],["#f24b4b","#c7c754"],["#f24b4b","#c7c754"],["#4bc8f2","#c7aa54"],["#f29f4b","#54c7aa"],["#f29f4b","#8dc754"],["#4b9ff2","#c77054"],["#f2754b","#54c7aa"],["#f2754b","#c754aa"],["#f2754b","#8d54c7"],["#f2754b","#54c7aa"],["#f2754b","#c754aa"],["#f2c84b","#c75470"],["#f24b9f","#54c78d"],["#9ff24b","#548dc7"],["#4b9ff2","#c7aa54"],["#f2c84b","#5470c7"],["#4bc8f2","#c75454"],["#f24b75","#aa54c7"],["#4bc8f2","#c77054"],["#f29f4b","#c7548d"],["#f24b4b","#7054c7"],["#f2c84b","#c7548d"],["#4bc8f2","#c78d54"],["#f2754b","#548dc7"],["#f24b4b","#c7c754"],["#4bc8f2","#c78d54"],["#4b75f2","#c78d54"],["#4bc8f2","#c77054"],["#f24b4b","#548dc7"],["#f2c84b","#5470c7"],["#f29f4b","#548dc7"],["#f24b4b","#5470c7"],["#4bc8f2","#c75470"],["#f24b4b","#548dc7"],["#f24b4b","#70c754"],["#4bc8f2","#c75470"],["#9ff24b","#c75470"],["#4bc8f2","#c75454"],["#4b9ff2","#c7548d"],["#f24b9f","#5470c7"],["#4bc8f2","#c7548d"],["#f2c84b","#548dc7"],["#4b9ff2","#c78d54"],["#4b75f2","#c78d54"],["#9ff24b","#548dc7"],["#4bc8f2","#54c754"],["#4bc8f2","#c754aa"],["#f2c84b","#5454c7"],["#f2754b","#8dc754"],["#f24b4b","#aac754"],["#f24b4b","#54c7aa"],["#f29f4b","#5454c7"],["#4bc8f2","#c78d54"],["#f24b4b","#7054c7"],["#4b9ff2","#c78d54"],["#4b9ff2","#c7c754"],["#f24b4b","#548dc7"],["#4bf275","#c7aa54"],["#f29f4b","#8dc754"],["#f24b4b","#5470c7"],["#f2754b","#aac754"],["#f24b4b","#c754c7"],["#f2c84b","#54c770"],["#f29f4b","#548dc7"],["#f2c84b","#54aac7"],["#f2754b","#548dc7"],["#f24b9f","#5470c7"],["#4b9ff2","#c77054"],["#f24b75","#aa54c7"],["#f24b75","#c7aa54"],["#f24b4b","#c7c754"],["#f24b4b","#548dc7"],["#4b9ff2","#c78d54"],["#4bc8f2","#c7aa54"],["#4b75f2","#c77054"],["#f29f4b","#54c754"],["#f29f4b","#548dc7"],["#f29f4b","#8dc754"],["#4bf2f2","#c77054"],["#bb9978","#65939c"],["#f29f4b","#548dc7"],["#bb9978","#65939c"],["#f24b4b","#c7c754"],["#f24b4b","#54c7aa"],["#f2754b","#7054c7"],["#4bc8f2","#c77054"],["#f29f4b","#c7548d"],["#f2754b","#54aac7"],["#f29f4b","#548dc7"],["#f2754b","#7054c7"],["#4b9ff2","#c78d54"],["#4b9ff2","#c75454"],["#f29f4b","#8dc754"],["#f2c84b","#548dc7"],["#f29f4b","#54c7c7"],["#f29f4b","#548dc7"],["#f2754b","#8dc754"],["#f24b75","#c7aa54"],["#f29f4b","#70c754"],["#f24b75","#c7aa54"],["#f2c84b","#c75470"],["#f2754b","#c754aa"],["#f29f4b","#c754aa"],["#f29f4b","#5470c7"],["#f24b4b","#aa54c7"],["#f29f4b","#548dc7"],["#4b9ff2","#c7c754"],["#4b75f2","#c7aa54"],["#f29f4b","#c754aa"],["#f2c84b","#54c7aa"],["#f29f4b","#54aac7"],["#f24b4b","#aa54c7"],["#f2754b","#aac754"],["#f2754b","#8d54c7"],["#f29f4b","#8dc754"],["#f24b4b","#5470c7"],["#f2c84b","#c75470"],["#4b9ff2","#c78d54"],["#f2c84b","#c7548d"],["#4bf2f2","#c7aa54"],["#f2c84b","#70c754"],["#f2754b","#aac754"],["#f2754b","#548dc7"],["#4b9ff2","#c77054"],["#4bf2f2","#c7c754"],["#f2c84b","#c75470"],["#f2754b","#c754aa"],["#f2754b","#5470c7"],["#f2c84b","#548dc7"],["#4b9ff2","#c78d54"],["#f2f24b","#c75454"],["#f2f24b","#c75454"],["#f2f24b","#c75454"],["#f24b4b","#5470c7"],["#4bf29f","#548dc7"],["#f24b4b","#548dc7"],["#f24b4b","#54c7c7"],["#bb9978","#65939c"],["#f2754b","#5470c7"],["#f29f4b","#54c754"],["#f24b75","#c7c754"],["#bb9978","#65939c"],["#4bc8f2","#54c770"],["#4bc8f2","#c7c754"],["#f2754b","#54c7c7"],["#f29f4b","#54c754"],["#f2c84b","#548dc7"],["#f29f4b","#c7548d"],["#f29f4b","#54aac7"],["#f24b4b","#c7c754"],["#f24b4b","#aac754"],["#4b9ff2","#c75470"],["#4bc8f2","#c75454"],["#f29f4b","#c7548d"],["#f24b4b","#c754c7"],["#f2754b","#8dc754"],["#4b75f2","#c75454"],["#4b75f2","#c75454"],["#f2c84b","#c75470"],["#f24b4b","#aac754"],["#f24b4b","#c7c754"],["#4bf2f2","#54c754"],["#f29f4b","#70c754"],["#4b75f2","#54c78d"],["#f24b4b","#54c770"],["#f29f4b","#8dc754"],["#f29f4b","#aa54c7"],["#4b9ff2","#c754c7"],["#f2c84b","#c75470"],["#4b9ff2","#c77054"],["#f29f4b","#548dc7"],["#f29f4b","#548dc7"],["#f29f4b","#548dc7"],["#4b75f2","#c754c7"],["#f24b4b","#c7c754"],["#f24b4b","#5470c7"],["#f24b4b","#c7c754"],["#4b4bf2","#c754aa"],["#4b9ff2","#c7aa54"],["#4b9ff2","#aa54c7"],["#4b9ff2","#aa54c7"],["#f29f4b","#548dc7"],["#f29f4b","#54c7c7"],["#f29f4b","#54c78d"],["#4bc8f2","#c78d54"],["#4bf2f2","#c78d54"],["#f24b4b","#c7c754"],["#f2c84b","#c75470"],["#f24b4b","#c7c754"],["#4bc8f2","#c77054"],["#4b9ff2","#c78d54"],["#f2754b","#c754c7"],["#f24b4b","#54aac7"],["#f24b4b","#c7c754"],["#4bc8f2","#c75454"],["#f29f4b","#5470c7"],["#f29f4b","#54c78d"],["#f2c84b","#c75470"],["#4bc8f2","#c77054"],["#f2754b","#5470c7"],["#4b9ff2","#c77054"],["#4b9ff2","#c78d54"],["#4bc8f2","#c7aa54"],["#f29f4b","#8dc754"],["#f24b4b","#54aac7"],["#4b9ff2","#c78d54"],["#4bc8f2","#c78d54"],["#f24b4b","#5470c7"],["#f2754b","#7054c7"],["#4bf2f2","#c75454"],["#f29f4b","#8dc754"],["#f29f4b","#54c78d"],["#4b9ff2","#c7aa54"],["#f29f4b","#8dc754"],["#4bf275","#548dc7"],["#f24b4b","#548dc7"],["#f29f4b","#70c754"],["#f2f24b","#5454c7"],["#f29f4b","#c7548d"],["#f29f4b","#54c770"],["#4b9ff2","#54c770"],["#f2754b","#54c770"],["#f24b4b","#54c754"],["#f24b75","#548dc7"],["#f24b4b","#54aac7"],["#f24b4b","#548dc7"],["#4b9ff2","#aa54c7"],["#9f4bf2","#c78d54"],["#f29f4b","#548dc7"],["#4bc8f2","#8d54c7"],["#f24b4b","#548dc7"],["#f24b75","#c7aa54"],["#f29f4b","#548dc7"],["#f2754b","#8dc754"],["#4bc8f2","#c7548d"],["#f24b4b","#54c770"],["#f2c84b","#aa54c7"],["#f29f4b","#70c754"],["#f2754b","#aac754"],["#f29f4b","#70c754"],["#f2f24b","#c75454"],["#f24b4b","#5470c7"],["#f2754b","#548dc7"],["#f24b4b","#8d54c7"],["#4b9ff2","#c78d54"],["#4b9ff2","#8dc754"],["#bb9978","#65939c"],["#bb9978","#65939c"],["#75f24b","#c75454"],["#bb9978","#65939c"],["#f2f24b","#c75454"],["#f24b4b","#c7c754"],["#f2754b","#54aac7"],["#f24b4b","#548dc7"],["#f2c84b","#c75470"],["#f24b4b","#c7c754"],["#f29f4b","#c7548d"],["#4b9ff2","#c78d54"],["#f2c84b","#5470c7"],["#f29f4b","#8dc754"],["#bb9978","#65939c"],["#f29f4b","#aa54c7"],["#4b9ff2","#54c78d"],["#bb9978","#65939c"],["#f2754b","#c754aa"],["#f29f4b","#54c7c7"],["#f29f4b","#548dc7"],["#4bc8f2","#c77054"],["#f29f4b","#8dc754"],["#f29f4b","#54c754"],["#f29f4b","#8dc754"],["#4bc8f2","#c77054"],["#4bf29f","#c7aa54"],["#4bc8f2","#c78d54"],["#4bc8f2","#c75470"],["#4bf2f2","#c77054"],["#4bc8f2","#c7548d"],["#4bc8f2","#c7aa54"],["#4bf2f2","#c77054"],["#f2754b","#8dc754"],["#f2754b","#aac754"],["#4b9ff2","#c75470"],["#4bc8f2","#c77054"],["#4bf2c8","#c78d54"],["#f29f4b","#8dc754"],["#4bf2f2","#c77054"],["#f29f4b","#70c754"],["#f24b75","#c7aa54"],["#f24b4b","#548dc7"],["#f29f4b","#5454c7"],["#f29f4b","#548dc7"],["#4b4bf2","#c7548d"],["#f24b4b","#c7c754"],["#4b75f2","#c77054"],["#4b75f2","#c78d54"],["#f29f4b","#5470c7"],["#f29f4b","#54aac7"],["#4b75f2","#c77054"],["#bb9978","#65939c"],["#4bc8f2","#c75454"],["#f29f4b","#54c7aa"],["#4bc8f2","#7054c7"],["#f24b4b","#5470c7"],["#4b9ff2","#c75454"],["#4bc8f2","#c78d54"],["#f24b4b","#5470c7"],["#754bf2","#c75470"],["#4b9ff2","#c78d54"],["#f29f4b","#54c7aa"],["#f29f4b","#c7548d"],["#f29f4b","#70c754"],["#f2c84b","#54aac7"],["#f29f4b","#54c7c7"],["#f24b4b","#5470c7"],["#bb9978","#65939c"],["#4bf2f2","#5454c7"],["#f24b4b","#c7c754"],["#f24b4b","#54c7c7"],["#f24b4b","#54c7c7"],["#bb9978","#65939c"],["#f29f4b","#548dc7"],["#f2c84b","#5470c7"],["#4b9ff2","#c75454"],["#f2754b","#8dc754"],["#f24b4b","#54aac7"],["#4b9ff2","#c7aa54"],["#4bc8f2","#c77054"],["#f29f4b","#5470c7"],["#f24b4b","#548dc7"],["#f24b4b","#c7c754"],["#4bc8f2","#c7aa54"],["#f2754b","#8dc754"],["#f2754b","#aac754"],["#4b9ff2","#c7aa54"],["#f24b4b","#aac754"],["#f2754b","#8dc754"],["#f2754b","#5470c7"],["#f2754b","#8d54c7"],["#bb9978","#65939c"],["#f29f4b","#8dc754"],["#f29f4b","#70c754"],["#f29f4b","#54c7c7"],["#bb9978","#65939c"],["#4b9ff2","#c78d54"],["#4bf2f2","#c77054"],["#f2754b","#c754c7"],["#f29f4b","#5470c7"],["#f24b4b","#c7c754"],["#9ff24b","#54aac7"],["#4bc8f2","#c75454"],["#4b75f2","#c77054"],["#f29f4b","#548dc7"],["#f29f4b","#8dc754"],["#f29f4b","#5470c7"],["#f2f24b","#548dc7"],["#f2f24b","#54c7c7"],["#f24b75","#c7aa54"],["#f2754b","#aac754"],["#f24b4b","#c7c754"],["#f2754b","#8d54c7"],["#4b9ff2","#c77054"],["#4b9ff2","#c7aa54"],["#4bc8f2","#c77054"],["#f2754b","#548dc7"],["#f2754b","#548dc7"],["#4bc8f2","#aa54c7"],["#f2754b","#54aac7"],["#f2754b","#548dc7"],["#f24b4b","#5470c7"],["#f2c84b","#c75470"],["#f2c84b","#c75470"],["#4b9ff2","#c7548d"],["#f24b4b","#aac754"],["#f24b4b","#548dc7"],["#f2c84b","#5470c7"],["#4bc8f2","#8dc754"],["#4b9ff2","#8dc754"],["#f24b4b","#54aac7"],["#4bc8f2","#c78d54"],["#f24b4b","#54aac7"],["#f2754b","#548dc7"],["#4bc8f2","#c77054"],["#f24b4b","#548dc7"],["#4b9ff2","#c75454"],["#f24b4b","#7054c7"],["#4bc8f2","#c77054"],["#4b9ff2","#c7aa54"],["#4b9ff2","#c77054"],["#4b9ff2","#c77054"],["#4b9ff2","#c75454"],["#bb9978","#65939c"],["#f2754b","#54c770"],["#f24b4b","#c754c7"],["#4b9ff2","#aa54c7"],["#4b9ff2","#c75454"],["#f2754b","#548dc7"],["#4bf24b","#c77054"],["#4b9ff2","#c75454"],["#9ff24b","#54c78d"],["#bb9978","#65939c"],["#f2c84b","#8d54c7"],["#f29f4b","#5470c7"],["#4bc8f2","#c78d54"],["#4bc8f2","#c7c754"],["#f2c84b","#c75470"],["#4bc8f2","#c77054"],["#f24b4b","#548dc7"],["#f29f4b","#70c754"],["#f29f4b","#c7548d"],["#4bf2f2","#c7aa54"],["#f24b4b","#c7c754"],["#f29f4b","#70c754"],["#f24b75","#c7aa54"],["#f29f4b","#548dc7"],["#f24b75","#548dc7"],["#f2754b","#8dc754"],["#f24b4b","#c7c754"],["#4b9ff2","#c75470"],["#f2c84b","#54aac7"],["#f2754b","#54aac7"],["#f24b4b","#aac754"],["#bb9978","#65939c"],["#f24b4b","#548dc7"],["#f29f4b","#54aac7"],["#4b9ff2","#c77054"],["#f2754b","#8dc754"],["#f29f4b","#548dc7"],["#f2754b","#5470c7"],["#f29f4b","#8dc754"],["#f24b4b","#548dc7"],["#f29f4b","#70c754"],["#f2754b","#c754aa"],["#bb9978","#65939c"],["#bb9978","#65939c"],["#bb9978","#65939c"],["#f2c84b","#c75470"],["#4bc8f2","#c78d54"],["#f29f4b","#5454c7"],["#4bc8f2","#aac754"],["#f2754b","#aac754"],["#f2754b","#5470c7"],["#f2c84b","#aa54c7"],["#4bc8f2","#c78d54"],["#4bc8f2","#c77054"],["#f29f4b","#54aac7"],["#4b9ff2","#c754aa"],["#f2c84b","#54aac7"],["#f2754b","#5470c7"],["#f2754b","#8dc754"],["#f29f4b","#c7548d"],["#f2754b","#8dc754"],["#4b9ff2","#c77054"],["#f24b4b","#548dc7"],["#f29f4b","#54aac7"],["#f24b4b","#aac754"],["#4bc8f2","#c75454"],["#4b9ff2","#8d54c7"],["#f2754b","#c754aa"],["#f2754b","#548dc7"],["#f29f4b","#54c78d"],["#4bc8f2","#c75470"],["#f24b4b","#54c7c7"],["#f2c84b","#7054c7"],["#f2754b","#54aac7"],["#4bc8f2","#c7aa54"],["#bb9978","#65939c"],["#9ff24b","#548dc7"],["#f29f4b","#548dc7"],["#f29f4b","#54aac7"],["#4bc8f2","#c78d54"],["#f24b4b","#c7c754"],["#4b4bf2","#c78d54"],["#f24b4b","#5470c7"],["#4bc8f2","#aac754"],["#4b75f2","#aa54c7"],["#4bf2f2","#c78d54"],["#4b9ff2","#c75454"],["#f29f4b","#8d54c7"],["#4b9ff2","#c75454"],["#f24b4b","#5470c7"],["#4bc8f2","#c7aa54"],["#4b9ff2","#c78d54"],["#4bc8f2","#c75470"],["#4b9ff2","#c77054"],["#f2754b","#548dc7"],["#4b9ff2","#c77054"],["#bb9978","#65939c"],["#f29f4b","#548dc7"],["#f2c84b","#c75470"],["#f29f4b","#7054c7"],["#f24b4b","#c7c754"],["#754bf2","#c75470"],["#4b9ff2","#c75454"],["#f2754b","#8dc754"],["#f24b4b","#aac754"],["#bb9978","#65939c"],["#f24b4b","#c7c754"],["#4b75f2","#c75454"],["#f2754b","#5470c7"],["#f2c84b","#c75470"],["#f2c84b","#54aac7"],["#f2c84b","#c7548d"],["#f29f4b","#8dc754"],["#4b9ff2","#c7aa54"],["#f24b4b","#548dc7"],["#f29f4b","#54aac7"],["#4b9ff2","#c77054"],["#f2754b","#7054c7"],["#f29f4b","#54c7c7"],["#f2f24b","#c7548d"],["#9f4bf2","#c77054"],["#f24b75","#c7aa54"],["#f2754b","#5470c7"],["#f24b4b","#54aac7"],["#f29f4b","#70c754"],["#bb9978","#65939c"],["#4b9ff2","#c77054"],["#f24b75","#54aac7"],["#f29f4b","#70c754"],["#f29f4b","#8dc754"],["#4b9ff2","#c77054"],["#f2754b","#548dc7"],["#f24b4b","#c7c754"],["#f24b75","#5470c7"],["#f24b4b","#548dc7"],["#4b9ff2","#8d54c7"],["#f2c84b","#70c754"],["#f29f4b","#70c754"],["#4b9ff2","#c7c754"],["#f29f4b","#54c7c7"],["#f2754b","#c754aa"],["#4b9ff2","#c78d54"],["#f24b4b","#c7c754"],["#f2754b","#548dc7"],["#f24b4b","#5470c7"],["#f2f24b","#c75454"],["#f2754b","#54aac7"],["#f2754b","#54c78d"],["#f2754b","#7054c7"],["#f2754b","#c754aa"],["#f2c84b","#54c754"],["#f2c84b","#70c754"],["#f24b75","#c7c754"],["#f2c84b","#548dc7"],["#f24b75","#c7aa54"],["#bb9978","#65939c"],["#f29f4b","#54c7c7"],["#f24b4b","#54c7aa"],["#f2754b","#548dc7"],["#f2c84b","#c75470"],["#f29f4b","#70c754"],["#4bc8f2","#c7aa54"],["#f2754b","#54c770"],["#4b75f2","#c78d54"]];
+
+;
+// The selection belongs to this tab. Saving, watching and voting stay independent.
+(()=>{
+ 'use strict';
+ const mf=window.MF;
+ function selection(films,ids=[]){
+  const items=new Set();
+  const valid=id=>Number.isInteger(id)&&films[id]?.id===id;
+  if(Array.isArray(ids))for(const id of ids)if(valid(id)&&items.size<3)items.add(id);
+  return {
+   read:()=>Array.from(items,id=>films[id]),
+   clear:()=>items.clear(),
+   toggle(id){
+    if(!valid(id))return 'invalid';
+    if(items.delete(id))return 'removed';
+    if(items.size===3)return 'full';
+    items.add(id);return 'added';
+   }
+  };
+ }
+ function summary(slots,saved,watched){
+  const times=slots.map(f=>f.mins),min=Math.min(...times),max=Math.max(...times);
+  return {min,max,spread:max-min,rows:slots.map(f=>({
+   f,delta:f.mins-min,progress:100*f.mins/max,seen:watched.has(f.id),saved:saved.has(f.id)
+  }))};
+ }
+ mf.comparison={selection,summary};
+ // Use sampled colors only for the ambient light. All labels retain a neutral ground.
+ mf.lightFilm=(el,id)=>{
+  const colors=mf.tones?.[id];if(!el||!colors)return;
+  el.style.setProperty('--film-light',colors[0]);
+  el.style.setProperty('--film-rim',colors[1]);
+ };
+ mf.installCompare=({$,html,icon,cover,dialog,panel,heading,show,go,goResults,shareThree,notice,sound,saved,watched,finishTime,updateSaved,moving})=>{
+  const I=window.MFI,{t}=I,key='mf-compare-v1';
+  let initial;
+  try{initial=JSON.parse(sessionStorage.getItem(key))}catch{}
+  const choice=selection(mf.films,initial);
+  let editing=false;
+  function redraw(){
+   const selected=choice.read(),n=selected.length;
+   const name=t('对比','Compare');
+   for(const root of [$('#archive'),$('#listBody')]){
+    if(!root)continue;
+    const bar=root.querySelector('.compare-bar'),btn=root.querySelector('.compare-mode');
+    if(!bar||!btn)continue;
+    btn.setAttribute('aria-pressed',editing);
+    btn.innerHTML=icon('columns')+(editing?t('退出对比','Done'):name+(n?' · '+n:''));
+    btn.onclick=()=>{editing=!editing;redraw()};
+    bar.hidden=!editing;
+    const group=root.querySelector('.posters');
+    if(group){
+     group.classList.toggle('choosing',editing);
+     for(const b of group.querySelectorAll('.movie')){
+      const index=selected.findIndex(f=>f.id===+b.dataset.id);
+      if(editing){
+       b.setAttribute('aria-pressed',index>=0);
+       b.querySelector(".cover").dataset.number=index>=0?String(index+1):'+';
+      }else{
+       b.removeAttribute('aria-pressed');delete b.querySelector(".cover").dataset.number;
+      }
+     }
+    }
+    if(!editing){bar.replaceChildren();continue}
+    const thumb=f=>'<button type="button" data-unpick="'+f.id+'" aria-label="'+html(t('移除《'+f.title+'》','Remove '+f.en))+'">'+cover(f,true)+'<i>'+icon('x')+'</i></button>';
+    bar.innerHTML='<div class="compare-slots">'+selected.map(thumb).join('')+
+      Array.from({length:3-n},(_,i)=>'<span aria-hidden="true">0'+(i+n+1)+'</span>').join('')+'</div>'+
+      '<span role="status">'+(n<2?t(n?'再选一部':'点海报选 2–3 部',n?'Pick one more':'Pick 2–3 films'):t(n===3?'已选满':'还可选一部',n===3?'3 of 3':'One more?'))+'</span>'+
+      '<button type="button" class="compare-open" '+(n<2?'disabled':'')+'>'+(n<2?name:t('对比 '+n+' 部',name+' '+n))+icon('next')+'</button>';
+    for(const b of bar.querySelectorAll('[data-unpick]'))b.onclick=()=>{
+     const i=selected.findIndex(f=>f.id===+b.dataset.unpick);toggle(+b.dataset.unpick);
+     (bar.querySelectorAll('button')[Math.max(0,i-1)]||btn).focus({preventScroll:true});
+    };
+    bar.querySelector('.compare-open').onclick=()=>open(selected);
+   }
+  }
+  function persist(){
+   try{sessionStorage.setItem(key,JSON.stringify(choice.read().map(f=>f.id)))}catch{}
+   redraw();
+  }
+  function toggle(id){
+   const res=choice.toggle(id);
+   if(res==='full'){notice(t('已选满 3 部，点上方的小海报可移除。','Three selected. Tap a thumbnail to remove it.'));return}
+   sound.cue(res==='added'?'save':'cut');persist();
+   if(moving()&&res==='added'){
+    const area=dialog.open?$('#listBody'):$('#archive');
+    area?.querySelector('[data-unpick="'+id+'"]')?.animate([{opacity:.3,transform:'scale(.65) rotate(-10deg)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.2,.9,.3,1.3)'});
+   }
+  }
+  function intercept(b,id){
+   if(!editing||!b.closest('#library, #listBody'))return false;
+   toggle(id);return true;
+  }
+  function enable(){
+   editing=true;redraw();
+   $('#libinfo').scrollIntoView({block:'start',behavior:moving()?'smooth':'instant'});
+  }
+  function open(slots,first=slots[0]){
+   if(slots.length<2||slots.length>3)return;
+   let active=first.id,expanded=false;
+   // Capture geometry before the dialog replaces its content. Later renders
+   // (language changes or Back) must not replay the entrance.
+   const source=dialog.open?panel:$('#archive');
+   const starts=moving()?slots.map(f=>source?.querySelector('[data-pick="'+f.id+'"] .tri-picture, [data-unpick="'+f.id+'"]')?.getBoundingClientRect()):[];
+
+   function view(){
+    const {spread,rows}=summary(slots,saved,watched);
+    const primary=rows.find(row=>row.f.id===active).f;
+    const label=t('并排对比','Side by side');
+    const time=spread?t('最短和最长相差 '+spread+' 分钟',spread+' min between shortest and longest'):t('片长相同','Same runtime');
+    const cards=rows.map(({f,delta,progress,seen,saved:liked})=>{
+     const ribbon=seen?t('已看','Seen'):liked?t('想看','Saved'):'';
+     return '<button class="match-card" data-choice="'+f.id+'" aria-pressed="'+(active===f.id)+'">'+
+       '<span class="match-image">'+cover(f,true)+'<small '+(ribbon?'':'hidden')+'>'+ribbon+'</small>'+'<i>'+icon('check')+'</i></span>'+
+       '<strong>'+html(I.title(f))+'</strong><span class="match-meta">'+f.year+' · '+html(I.word(f.region))+'</span>'+
+       '<span class="match-time">'+I.mins(f.mins)+'</span><span class="match-track"><i style="width:'+progress+'%"></i></span>'+
+       '<span class="match-end tri-end" data-runtime="'+f.mins+'">'+finishTime(f.mins)+'</span>'+
+       (spread?'<span class="delta'+(delta?'':' fastest')+'">'+(delta?'+'+I.mins(delta):t('最短','Shortest'))+'</span>':'')+
+       '<span class="match-mood">'+html(I.tags(f).slice(0,2).join(' · '))+'</span></button>';
+    }).join('');
+    const alert=t('剧情与观影提示','Story & content notes');
+    const description=rows.map(({f})=>'<div><p>'+html(I.synopsis(f))+'</p><small>'+html(I.warning(f))+'</small></div>').join('');
+    show('side',heading(label,'SCREEN TEST')+'<section class="match-body" style="--count:'+slots.length+'" data-literal>'+
+     '<div class="match-head"><span>'+time+'</span><button id="matchShare">'+icon('share')+t('分享','Share')+'</button></div>'+
+     '<div class="match-grid">'+cards+'</div>'+
+     '<details class="match-more" '+(expanded?'open':'')+'><summary>'+alert+'</summary><div class="match-grid">'+description+'</div></details>'+
+     '<div class="match-foot"><span id="match-title" aria-live="polite"></span><div><button id="matchSave" class="heart" data-save="'+active+'"></button>'+
+     '<button id="matchDetail" class="outline">'+t('详情','Details')+'</button>'+
+     '<button id="matchTicket" data-action="ticket" class="primary" data-id="'+active+'">'+icon('ticket')+t('就看它','Pick this')+'</button></div></div></section>',true);
+    const buttons=Array.from(panel.querySelectorAll('[data-choice]'));
+    for(const [i,b] of buttons.entries()){
+     mf.lightFilm(b,slots[i].id);
+     const from=starts[i],image=b.querySelector('.match-image');
+     if(from?.width&&from.bottom>0&&from.top<innerHeight&&image.animate){
+      const to=image.getBoundingClientRect();
+      const x=from.left+from.width/2-to.left-to.width/2,y=from.top+from.height/2-to.top-to.height/2;
+      if(to.width)image.animate([
+       {transform:'translate('+x+'px,'+y+'px) scale('+Math.min(1.65,from.width/to.width)+')',opacity:.3},
+       {opacity:1,offset:.58},{transform:'none',opacity:1}
+      ],{duration:475,delay:44*i,easing:'cubic-bezier(.17,.8,.24,1)',fill:'backwards'});
+     }
+     b.onclick=()=>{select(slots[i]);sound.cue('focus')};
+     b.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();
+      const next=buttons[(i+buttons.length+(e.key==='ArrowRight'?1:-1))%buttons.length];
+      next.focus();next.click();
+     };
+    }
+    function select(f){
+     active=f.id;mf.lightFilm(panel,active);
+     buttons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.choice===active));
+     $('#match-title').textContent=t('已选《'+f.title+'》','Your pick · '+f.en);
+     $('#matchTicket').dataset.id=active;
+     $('#matchSave').dataset.save=active;
+     updateSaved();
+    }
+    starts.length=0;select(primary);
+    $('.match-more').ontoggle=e=>{expanded=e.currentTarget.open};
+    $('#matchShare').onclick=()=>shareThree({slots,active});
+    $('#matchDetail').onclick=()=>goResults(slots,()=>t('并排对比','Side by side'),false,{compared:true,onFilm:f=>{active=f.id}},slots.findIndex(f=>f.id===active));
+   }
+   go(view);
+  }
+  return {redraw,enable,open,intercept};
+ };
+})();
+
+;
 (() => {
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const I=window.MFI,{t,word:W}=I;
 const shapes={
+ columns:'<rect x="3" y="4" width="7" height="16" rx="1.6"/><rect x="14" y="4" width="7" height="16" rx="1.6"/>',
+ next:'<path d="m9 5 7 7-7 7"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
  drop:'<path d="M12 2S5 10 5 14a7 7 0 1 0 14 0c0-4-7-12-7-12Z"/><path d="M8.5 14a3.5 3.5 0 0 0 3.5 3.5"/>',
  share:'<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
@@ -13280,6 +13665,17 @@ const {ordered,genres,programs,search:findFilms,select,forYou}=window.MF.discove
 const cover=(f,eager=false)=>'<img loading="'+(eager?'eager':'lazy')+'" decoding="async"  alt="'+html(I.title(f))+t('海报',' poster')+'" data-cover="'+f.id+'">';
 function updateSaved(){
  $('#savedNum').textContent=saved.size||'';
+ for(const badge of $$('.match-image small')){
+  const id=+badge.closest('[data-choice]').dataset.choice;
+  badge.textContent=watched.has(id)?t('已看','Seen'):saved.has(id)?t('想看','Saved'):'';
+  badge.hidden=!badge.textContent;
+ }
+ const shared=$('.shared-saved');
+ if(shared){
+  const common=$$('.tri-select').map(b=>byId(b.dataset.pick)).filter(f=>saved.has(f.id)&&!watched.has(f.id));
+  shared.hidden=!common.length;
+  shared.innerHTML=common.length?icon('heart')+html(t('你的想看片单里也有 ','Also on your watchlist · ')+common.map(f=>I.title(f)).join(' · ')):'';
+ }
  $$('[data-save]').forEach(b=>{const f=byId(b.dataset.save),on=saved.has(f.id);b.setAttribute('aria-pressed',on);label(b,t((on?'取消收藏':'收藏')+'《'+f.title+'》',(on?'Unsave ':'Save ')+f.en));if(b.classList.contains('heart'))b.innerHTML=icon('heart')+t(on?'已收藏':'收藏',on?'Saved':'Save')})
 }
 function toggleSave(id,button){
@@ -13312,6 +13708,7 @@ const decades=[...new Set(films.map(f=>Math.floor(f.year/10)*10))].sort((a,b)=>b
 
 $('#size').textContent=films.length;
 
+const comparisons=window.MF.installCompare({$,html,icon,cover,dialog,panel,heading,show,go,goResults,shareThree,notice,sound,saved,watched,finishTime,updateSaved,moving:()=>moving});
 const freshCount=films.filter(f=>f.id>=624).length;
 let rows=load('archiveRows',false)===true;
 function viewMode(){
@@ -13422,7 +13819,7 @@ function renderPage(index,scroll=false){
  $('#pageNumber').value=page;
  const start=page*batch;
  $('#library').innerHTML=pool.length?pool.slice(start,start+batch).map(shelfTile).join(''):'<div class="empty">没有符合这些条件的电影。'+act('clearSearch','清空筛选')+'</div>';
- projection.tiles($('#library'));
+ projection.tiles($('#library'));comparisons.redraw();
  $('#libraryEnd').innerHTML=pages>1?
   act('prevPage','上一页','outline',page===0?'disabled':'')+
   '<small aria-live="polite">'+(page+1)+' / '+pages+'</small>'+
@@ -13499,7 +13896,7 @@ function masthead(){
  $('#archive .eyebrow').lastChild.nodeValue=t(' FILM LIBRARY',' THE COLLECTION');
  $('#tonight').lastElementChild.textContent=t('今晚三选','Top three');
  $('#guide').title=t('选片指南','Quick tour');$('#guide').setAttribute('aria-label',$('#guide').title);
- sceneText();hint();updateMotion();$('#holdHint').textContent=t('长按抽一部','Hold to draw');
+ sceneText();hint();updateMotion();$('#holdHint').textContent=t('长按预览','Hold to preview');
  label(full,document.fullscreenElement?'退出全屏':'全屏');
 }
 let changing=false;
@@ -13768,7 +14165,9 @@ function openThree(input,origin,first){
   const header=heading(slots.length===3?t('今晚，三选一','Three for tonight'):t('今晚的候选','Tonight’s picks'),'SCREEN TEST');
   show('three',header+'<div class="tri-content" data-literal>'+
     '<div class="tri-context"><span>'+html(hint)+'</span>'+(origin.fromSaved?act('back',t('看片单','My list'),'tri-edit'):act('edit',shared?t('自己选','Find films'):t('修改','Edit'),'tri-edit'))+
+    (slots.length>1?'<button id="triCompare" type="button">'+icon('columns')+t('对比','Compare')+'</button>':'')+
     '<button id="triShare">'+icon('share')+t('分享','Share')+'</button></div>'+
+    (shared?'<p class="shared-saved" hidden></p>':'')+
     budget(slots,held)+'<div class="tri-deck" style="--n:'+slots.length+'">'+slots.map(card).join('')+'</div>'+
     (slots.length>1?'<div class="tri-guide" aria-hidden="true"><span></span><i></i><b></b></div>':'')+
     '<div id="triFocus" aria-live="polite" aria-atomic="true"></div>'+
@@ -13776,7 +14175,7 @@ function openThree(input,origin,first){
     (canUndo?'<button id="triUndo">'+icon('back')+t('上一组','Undo')+'</button>':'')+
     (canDeal?'<button id="triNext" class="outline">'+icon('swap')+'<span></span></button>':'')+'</div></div>',true);
   function select(id){
-   model.select(id);
+   model.select(id);window.MF.lightFilm(panel,id);
    const f=slots.find(f=>f.id===id);
    const current=slots.indexOf(f),size=slots.length;
    $$('.tri-select').forEach((b,i)=>{
@@ -13840,6 +14239,10 @@ function openThree(input,origin,first){
    };
    card.onpointerleave=()=>{card.style.removeProperty('--tilt');card.style.removeProperty('--light')};
   }
+  if($('#triCompare'))$('#triCompare').onclick=()=>{
+   const {slots,active}=model.read();
+   comparisons.open(slots,slots.find(f=>f.id===active));
+  };
   $('#triShare').onclick=()=>shareThree(model.read());
   if(canUndo)$('#triUndo').onclick=()=>{
    const y=dialog.scrollTop;model.undo();render();dialog.scrollTop=y;
@@ -13929,6 +14332,7 @@ function goResults(matches,context,fromLibrary=false,origin=null,initial=0){
   }
   if(!matches.length){show('none',heading('暂时没找到合适的电影','NO MATCH')+'<p class="chosen">'+html(displayContext)+'</p><p>这次没有匹配的影片。试试更短的关键词，比如「港片」或「想笑一笑」，也可以放宽时长和内容偏好。</p><div class="btnrow">'+act('relax','重置偏好')+act('edit','重新选片','primary')+'</div>'+act('startTalk',icon('talk')+'聊聊再选','try-talk'));return}
   if(origin?.picks)origin.picks.position=n;
+  origin?.onFilm?.(matches[n]);
   showFilm(matches[n],displayContext,n,matches.length,fromLibrary,origin);
   if(origin?.query&&!origin.compared&&matches.length>1){
    const top=panel.querySelector('.result .panel-head');
@@ -13996,7 +14400,7 @@ function showFilm(f,context='',n=0,count=0,fromLibrary=false,origin=null){
  (count>1?'<button id="previous" aria-keyshortcuts="ArrowLeft" class="outline" aria-label="上一部" title="上一部">'+icon('back')+'</button><button id="swap" aria-keyshortcuts="ArrowRight" class="outline">'+icon('swap')+'换一部</button>':fromLibrary?act('close','返回片库'):pair?(canPrint?act('back',t('返回比较','Back to picks')):''):count?act('edit','重新选片'):'')+
  (pair&&!canPrint?act('back',icon('pair')+t('返回投票','Back to vote'),'primary'):act('ticket',icon('ticket')+(pair?'生成双人票':'今晚就看它'),'primary','data-id="'+f.id+'" data-pair="'+pair+'"'))+
  '</div></div></div>';
- show('film',body,true);
+ show('film',body,true);window.MF.lightFilm(panel,f.id);
  const result=panel.querySelector('.result'),copy=result.querySelector('.copy');
  result.prepend(copy.querySelector('.panel-head'));
  const face=document.createElement('div');face.className='identity';
@@ -14049,8 +14453,10 @@ function renderCollection(){
  const pending=listTab==='saved'?list.filter(f=>!watched.has(f.id)):[];
  const empty=personal?(saved.size?'暂时没有合适的新片，试试收藏其他电影。':'先收藏一部喜欢的电影，这里就会出现相似的新片。'):listTab==='saved'?'点海报上的爱心，把想看的电影留在这里。':'在电影详情中标记看过，留下观影记录。';
  $('#listBody').innerHTML='<div class="filter">'+chip(t('想看 · ','Saved · ')+saved.size,'tab','saved',listTab==='saved')+chip(t('看过 · ','Watched · ')+watched.size,'tab','watched',listTab==='watched')+chip('猜你喜欢','tab','taste',personal)+'</div>'+
- (pending.length?'<button id="savedTonight" class="view-three" data-literal>'+icon('frames')+t('从 '+pending.length+' 部未看的电影里选','Pick from '+pending.length+' unwatched')+'</button>':'')+
+ '<div class="compare-tools"><button class="compare-mode" data-literal></button>'+
+ (pending.length?'<button id="savedTonight" class="view-three" data-literal>'+icon('frames')+t('从 '+pending.length+' 部未看的电影里选','Pick from '+pending.length+' unwatched')+'</button>':'')+'</div><div class="compare-bar" data-literal hidden></div>'+
  (list.length?'<div class="posters">'+list.map((f,i)=>tile(f,false,i<8)).join('')+'</div>':'<div class="empty">'+empty+act('browse','浏览片库')+'</div>')+'<p class="small local">'+(personal?t('根据收藏影片的导演、风格和情绪推荐，自动跳过想看和看过的影片。','Based on the directors, styles and moods you save. Saved and watched titles are excluded. '):'')+t('片单保存在当前浏览器中。','Your list is stored in this browser.')+'</p>';I.paint($('#listBody'));updateSaved();
+ comparisons.redraw();
  if(pending.length)$('#savedTonight').onclick=()=>openThree(window.MF.shortlist.daily(pending),{fromSaved:true})
 }
 $('#saved').onclick=()=>{listTab='saved';go(collection)};
@@ -14059,6 +14465,7 @@ function ticket(f,pair=false){
  const date=start.getFullYear()+'.'+pad(start.getMonth()+1)+'.'+pad(start.getDate()), time=d=>pad(d.getHours())+':'+pad(d.getMinutes());
  const schedule=time(start)+' – '+time(end)+(start.toDateString()===end.toDateString()?'':' (+1)');
  const id=(pair?'MF2-':'MF-')+date.replaceAll('.','').slice(2)+'-'+String(f.id+1).padStart(3,'0')+pad(start.getHours())+pad(start.getMinutes());
+ window.MF.lightFilm(panel,f.id);
  show('ticket',heading(pair?'我们的双人票':'今晚的电影票',pair?'SCREENING FOR TWO':'PRIVATE SCREENING')+
  '<div class="paper"><div class="stubtop">'+t('幕间　MOODFRAME','MOODFRAME')+'<span>'+(pair?'ADMIT TWO':'ADMIT ONE')+'</span></div><div class="ticketFace"><div class="ticketArt">'+cover(f,true)+'</div><div><div class="ticketTitle">'+html(I.title(f))+'</div><div class="ticketEn">'+html(t(f.en,f.title))+'</div><div class="ticketMins">'+f.year+' · '+I.mins(f.mins)+'</div></div></div>'+
  '<div class="stubline"><div><small>日期</small>'+date+'</div><div><small>放映时间</small>'+schedule+'</div></div><div class="stubfoot"><div class="barcode"></div><span>'+id+'</span></div></div>'+
@@ -14140,6 +14547,7 @@ document.addEventListener('click',e=>{
   case 'close':dialog.close();break;
   case 'back':back();break;
   case 'detail':{
+   if(comparisons.intercept(b,f.id))break;
    const film=b.closest('#listBody')?taste.find(t=>t.id===f.id)||f:f;
    const anchor=b.querySelector('.cover');
    const box=anchor?.getBoundingClientRect();
@@ -14206,30 +14614,94 @@ const panorama=window.MF.installPanorama({$,icon,html,go,show,dialog,panel,cover
  moving:()=>moving,scene:()=>scene,detail:f=>{const box=panel.querySelector('.negative.central')?.getBoundingClientRect();go(()=>showFilm(f));projection.enlarge(box)},
  preview:mood=>findMatches({text:examples[mood]}).slice(0,3)});
 const postcard=window.MF.installPostcard({$,html,cover,go,show,heading,notice,sound});
-// A tap still opens Explore. A deliberate hold draws one eligible movie.
+// A quick tap still opens the poster wall. Hold, scrub horizontally and release
+// to choose the film that is actually on screen. A vertical pan stays a scroll.
 {
  const stack=$('#wander');
+ const preview=document.createElement('aside');
+ preview.id='drawPreview';preview.hidden=true;preview.dataset.literal='';
+ preview.setAttribute('aria-live','polite');document.body.append(preview);
  let timer=0,down=null,block=0;
- function cancel(){clearTimeout(timer);stack.classList.remove('charging');down=null}
+ function cancel(){
+   clearTimeout(timer);stack.classList.remove('charging');
+   preview.hidden=true;preview.replaceChildren();down=null;
+ }
+ function abort(){
+   if(!down)return;
+   block=performance.now()+550;cancel();
+ }
+ function render(step){
+   const {list,index}=down,f=list[index],n=list.length;
+   window.MF.lightFilm(preview,f.id);
+   const before=list[(index+n-1)%n],after=list[(index+1)%n];
+   preview.innerHTML='<div class="draw-strip" aria-hidden="true">'+
+     list.map((_,i)=>'<i class="'+(i===index?'here':'')+'"></i>').join('')+'</div>'+
+     '<div class="draw-posters">'+(n>2?cover(before,true):'')+
+     '<div class="draw-print" data-film="'+f.id+'">'+cover(f,true)+'</div>'+
+     (n>1?cover(after,true):'')+'</div>'+
+     '<div class="draw-info"><b>'+html(I.title(f))+'</b><span>'+f.year+' · '+I.mins(f.mins)+' · '+finishTime(f.mins)+'</span></div>'+
+     '<small>'+(down.id==='key'?t('← → 换片　·　回车看详情','← → browse  ·  Enter for details'):
+       (n>1?t('左右滑动换片　·　','Slide to browse  ·  '):'')+t('松手看详情','Release for details'))+'</small>';
+   preview.hidden=false;
+   if(moving&&preview.animate){
+    const print=$('.draw-print');
+    const from=step?'translateX('+step*50+'px) rotate('+step*7+'deg)':'scale(.68) rotate(-8deg)';
+    print.animate([{transform:from,opacity:.46},{transform:'none',opacity:1}],{duration:step?230:380,easing:'cubic-bezier(.18,.8,.2,1)'});
+    if(!step)preview.animate([{opacity:0},{opacity:1}],{duration:185});
+   }
+   sound.cue('focus');
+ }
+ function start(){
+   if(!down||dialog.open||document.hidden){abort();return}
+   const list=shuffle(findMatches({text:''})).slice(0,5);
+   if(!list.length){abort();goResults([],()=>t('今晚的盲抽','Lucky draw'));return}
+   Object.assign(down,{list,index:0});render(0);
+ }
  function release(e){
-   const draw=down?.ready;cancel();
-   if(!draw||e.type!=='pointerup')return;
-   block=performance.now()+520;
-   sound.cue('cut');
-   const matches=shuffle(findMatches({text:''}));
-   goResults(matches,()=>t('今晚的盲抽','Lucky draw'))
+   if(!down||down.id!==e.pointerId)return;
+   const {list,index}=down,rect=$('.draw-print')?.getBoundingClientRect();
+   cancel();
+   if(!list||dialog.open)return;
+   block=performance.now()+550;sound.cue('cut');
+   goResults(list,()=>t('今晚的盲抽','Lucky draw'),false,null,index);
+   projection.enlarge(rect);
  }
  stack.addEventListener('click',e=>{if(e.detail&&performance.now()<block){e.preventDefault();e.stopImmediatePropagation()}},true);
  stack.addEventListener('contextmenu',e=>e.preventDefault());
  stack.addEventListener('dragstart',e=>e.preventDefault());
  stack.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||!narrow.matches)return;
-   cancel();down={x:e.clientX,y:e.clientY};stack.setPointerCapture(e.pointerId);
-   stack.classList.add('charging');
-   timer=setTimeout(()=>{if(down){down.ready=true;sound.cue('focus')}},550)
+   if(!e.isPrimary||e.button!==0||dialog.open)return;
+   cancel();block=0;down={x:e.clientX,y:e.clientY,id:e.pointerId};stack.setPointerCapture(e.pointerId);
+   stack.classList.add('charging');timer=setTimeout(start,500);
  });
- stack.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>22){cancel();block=performance.now()+500}});
- stack.addEventListener('pointerup',release);stack.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel)
+ stack.addEventListener('pointermove',e=>{
+   if(!down||down.id!==e.pointerId)return;
+   const dx=e.clientX-down.x,dy=e.clientY-down.y;
+   if(!down.list){if(Math.hypot(dx,dy)>22)abort();return}
+   if(Math.abs(dy)>95){abort();return}
+   if(Math.abs(dx)<46||down.list.length===1)return;
+   const step=dx>0?-1:1,n=down.list.length;
+   down.x=e.clientX;down.index=(down.index+n+step)%n;
+   render(step);
+ });
+ stack.setAttribute('aria-keyshortcuts','Shift+Enter');
+ stack.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&(e.shiftKey||down?.id==='key')){
+    e.preventDefault();if(e.repeat)return;
+    if(down?.id==='key'){release({pointerId:'key'});return}
+    if(!down){down={id:'key'};start()}
+   }else if(down?.id==='key'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();
+    const n=down.list.length,step=e.key==='ArrowLeft'?-1:1;
+    down.index=(down.index+n+step)%n;render(step)
+   }else if(down?.id==='key')abort();
+ });
+ stack.addEventListener('blur',()=>{if(down?.id==='key')abort()});
+ stack.addEventListener('pointerup',release);
+ for(const event of ['pointercancel','lostpointercapture'])stack.addEventListener(event,abort);
+ window.addEventListener('blur',abort);
+ document.addEventListener('visibilitychange',abort);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')abort()});
 }
 // A short, hands-on first screening. No preference changes leak into later searches.
 function guidedPick(){
@@ -14287,6 +14759,12 @@ const spotlight=window.MF.installGuide({$,t,icon,query,hint,store,guidedPick,mov
  clear:()=>{dismissMatches();setMixer(false)}});
 $('#guide').onclick=spotlight.start;
 function sceneLink(){
+ if(location.hash==='#compare'){
+   history.replaceState(history.state,'',location.pathname+location.search);
+   if(dialog.open)dialog.close();
+   requestAnimationFrame(comparisons.enable);
+   return true;
+ }
  if(location.hash.startsWith('#picks=')){
   const group=window.MF.shortlist.decode(location.hash,films);
   if(!group){notice(t('这个片单链接不完整，请重新分享。','Invalid list. Ask for a fresh link.'));return true}
