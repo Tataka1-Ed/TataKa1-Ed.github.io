@@ -2580,3 +2580,40 @@ html.guiding{overflow:hidden;scroll-behavior:auto}
  body:not(.still) .tri-select .tri-picture:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at var(--light,50% 50%),#ffecd335,transparent 58%);opacity:0;transition:opacity .32s}
  body:not(.still) .tri-select:hover .tri-picture:before{opacity:1}
 }
+
+/* New arrivals rail */
+#arrivals{grid-column:1/-1;min-width:0;margin:24px 0 28px;scroll-margin-top:86px}
+.arrival-head{display:flex;align-items:center;gap:8px}
+.arrival-head>div{margin-right:auto}
+.arrival-head small{font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.16em;color:#f5b38b}
+#arrivalTitle{font:500 clamp(19px,2vw,28px)/1.4 var(--song,serif);margin:2px 0 0}
+.arrival-head button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border-radius:24px;background:#f8bf9110;color:#ffccab;border:1px solid #efac824f;padding:0 15px;font-size:14px}
+.arrival-head button.roll{width:40px;padding:0;font:25px/1 Arial}
+#showArrivals svg{width:16px;height:16px}
+#arrivalStrip{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(113px,12vw,158px);gap:clamp(11px,1.2vw,20px);overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#f5bd9270 transparent;padding:16px 0 12px}
+#arrivalStrip button{display:block;min-width:0;padding:0;scroll-snap-align:start;text-align:left}
+#arrivalStrip button:focus-visible{outline-offset:-2px}
+.arrival-cover{display:block;aspect-ratio:2/3;position:relative;overflow:hidden;background:#1a2422;border-radius:8px;box-shadow:0 6px 16px #0005}
+.arrival-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.arrival-cover:after{content:"";position:absolute;inset:0;border:1px solid #ffefd327;border-radius:inherit;background:linear-gradient(117deg,transparent 38%,#fff7de36,transparent 62%) 100% 0/320% 100%}
+#arrivalStrip strong,#arrivalStrip small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arrivalStrip strong{font-size:14px;font-weight:500;margin-top:10px;color:#ffeedb}
+#arrivalStrip small{font-size:12px;margin-top:4px;color:#b1b9b4}
+.splitPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 10px}
+.splitPair button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:12px;border-radius:14px;border:1px solid #dfa07e59;background:#ffbd8c0a;text-align:left;overflow-wrap:anywhere}
+.splitPair small,.featurette small em{color:#ffc09a;font-size:12px;font-style:normal}
+.featurette small em{display:block;margin-top:4px}
+.splitPair button+button{border-color:#85cdbe69;background:#85cdbe0a}
+.splitPair button+button small{color:#a1dfcf}
+.splitPair strong{font-size:15px;line-height:1.4}
+.splitPair span{font-size:12px;line-height:1.45;color:#c6c8c4}
+@media(max-width:620px){.arrival-head button.roll{display:none}#showArrivals{font-size:13px;padding:0 11px}.splitPair button{padding:9px}#arrivals{scroll-margin-top:65px}}
+@media(hover:hover){.arrival-head button:hover,.splitPair button:hover{border-color:#ffccab;background:#ffccab1a}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ body:not(.still) .arrival-cover{transition:transform .36s cubic-bezier(.22,.8,.28,1)}
+ body:not(.still) #arrivalStrip button:is(:hover,:focus-visible) .arrival-cover{transform:translateY(-6px)}
+ body:not(.still) #arrivalStrip button:is(:hover,:focus-visible) .arrival-cover:after{background-position:0 0;transition:background-position .8s}
+}
+
+#shelf{scroll-margin-top:72px}
+#libinfo #toFilters[hidden]{display:none}

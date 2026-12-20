@@ -206,7 +206,8 @@
   "Before Midnight","Lost in Translation","Brokeback Mountain","Moonlight","Little Women","Lady Bird",
   "The Intern","Chef","The Sound of Music","The Greatest Showman","The Kid","Inside Out 2",
   "Toy Story 3","Monsters, Inc.","Finding Nemo","The Incredibles","Luca","Turning Red",
-  "The Lion King","Frozen","Big Hero 6","How to Train Your Dragon","Kung Fu Panda","The Croods"
+  "The Lion King","Frozen","Big Hero 6","How to Train Your Dragon","Kung Fu Panda","The Croods",
+  "Gattaca","Contact","Minority Report","A.I. Artificial Intelligence","Moon","The Thirteenth Floor","12 Monkeys","Donnie Darko","Home Alone","The Parent Trap","Jumanji","Beauty and the Beast","A Bug's Life","Edward Scissorhands","The Princess Bride","The Terminal","Into the Wild","Moonrise Kingdom","Office Space","Men in Black","Scott Pilgrim vs. the World","Coach Carter","Being John Malkovich","The Life Aquatic with Steve Zissou"
  ];
  Object.assign(words,{
    返回幕间片库:'Back to Moodframe',片目与素材来源:'Film and artwork credits',来源索引:'Credit sections',
