@@ -2463,7 +2463,10 @@ window.MF_EN = [
  const programs=[
   {name:'银幕里的香港',id:'hk',en:'HONG KONG',accept:f=>f.region==='香港'},
   {name:'把日子过慢一点',id:'quiet',en:'SLOW LIVING',accept:f=>!f.heavy&&f.traits.some(x=>['慢节奏','乡村','美食','日常','安静'].includes(x))&&f.goals.includes('heal')},
-  {name:'谜底在最后',id:'mystery',en:'AFTER DARK',accept:f=>f.traits.some(t=>['悬疑','推理','反转','烧脑'].includes(t))&&!f.goals.includes('laugh')}
+  {name:'谜底在最后',id:'mystery',en:'AFTER DARK',accept:f=>f.traits.some(t=>['悬疑','推理','反转','烧脑'].includes(t))&&!f.goals.includes('laugh')},
+  {name:'半小时小放映',id:'train',en:'UP TO 30 MIN',title:'Shorts in 30 min',timed:true,accept:f=>f.mins<=30},
+  {name:'90 分钟内笑一场',id:'coast',en:'LIGHT COMEDY',title:'Laughs in 90 min',timed:true,accept:f=>f.mins<=90&&!f.heavy&&f.goals.includes('laugh')},
+  {name:'两小时以上的冒险',id:'night',en:'LONG ADVENTURES',title:'Adventure · 2h+',timed:true,accept:f=>f.mins>=120&&f.traits.includes('冒险')}
  ];
  function select(list,{query='',genre,program,region,length,age,hide,order,fresh}={},watched=new Set()){
   const collection=programs.find(p=>p.id===program);
@@ -9867,7 +9870,7 @@ var qrcode = function() {
      t('轻点海报进入立体漫游。也可以长按这叠海报，左右滑动换片，松手看详情。','Tap the stack to explore in 3D. Or hold and slide across the posters, then release to see a film.'),
      t('进入立体漫游','Explore in 3D')],
     [t('两张票，一起选','Two seats, one film'),
-     t('点「双人选片」，发个链接就能各自投票。只有一台手机，也能轮流盲投。','Tap For two to invite a friend. Vote on separate phones, or pass one phone between you to vote in secret.'),
+     t('发链接，各自在手机上投票，也可以共用一台。选好片后，点电影票上的「约个时间」分享场次。','Vote on two phones or take turns on one. After you agree, tap Set a time on your ticket to share a showtime.'),
      t('打开双人选片','Open For two')]
    ][index];
    const music=$('#cueMusic'),reel=$('#coach .cueReel'),tracks=[...reel.children];
@@ -10343,11 +10346,208 @@ window.MF.tones=[["#4bc8f2","#c7c754"],["#4bc8f2","#c78d54"],["#4b9ff2","#c7aa54
 })();
 
 ;
+// Showtimes are absolute minutes. Native date/time inputs always use the viewer's local clock.
+(()=>{
+ 'use strict';
+ const mf=window.MF,minute=60000,pad=n=>String(n).padStart(2,'0');
+ const day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+ const time=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+ const stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
+ function parse(date,clock){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d\d:\d\d$/.test(clock))return null;
+  const start=new Date(date+'T'+clock+':00');
+  if(!Number.isFinite(+start)||stamp(start).length!==16||day(start)!==date||time(start)!==clock)return null;
+  return Math.floor(+start/minute);
+ }
+ function presets(now){
+  const full=+now,next=new Date(Math.ceil((full+5*minute)/(30*minute))*30*minute);
+  const evening=new Date(now);evening.setHours(20,0,0,0);
+  const tomorrow=new Date(evening);tomorrow.setDate(evening.getDate()+1);
+  return [...new Set([+next,+evening,+tomorrow].filter(x=>x>full))].sort((a,b)=>a-b).map(x=>new Date(x));
+ }
+ const key=p=>[p.id,p.at,p.seats].join('.');
+ function decode(value,films){
+  const m=/^#plan=(0|[1-9]\d{0,4})\.([1-9]\d{7})\.([12])$/.exec(value);
+  if(!m||films[+m[1]]?.id!==+m[1]||+m[2]<26297280||+m[2]>=68374080)return null;
+  return {id:+m[1],at:+m[2],seats:+m[3]};
+ }
+ function active(records,films,now=Date.now()){
+  const map=new Map();
+  for(const candidate of Array.isArray(records)?records:[]){
+   if(!candidate||!Number.isInteger(candidate.id)||!Number.isInteger(candidate.at)||!Number.isInteger(candidate.seats))continue;
+   const p=decode('#plan='+key(candidate),films);
+   if(p&&(p.at+films[p.id].mins)*minute>now)map.set(p.id+'.'+p.at,p);
+  }
+  return [...map.values()].sort((a,b)=>a.at-b.at||a.id-b.id);
+ }
+ function clash(p,records,films,previous){
+  return records.find(r=>key(r)!==previous&&!(r.id===p.id&&r.at===p.at)&&
+   r.at<p.at+films[p.id].mins&&p.at<r.at+films[r.id].mins);
+ }
+ // RFC 5545 folds after 75 UTF-8 octets, counting each continuation space.
+ function fold(line){
+  let out='',length=0;
+  for(const ch of line){
+   const n=ch.codePointAt(0),bytes=n<128?1:n<2048?2:n<65536?3:4;
+   if(length+bytes>75){out+='\r\n ';length=1}
+   out+=ch;length+=bytes;
+  }
+  return out;
+ }
+ const esc=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\r\n?|\n/g,'\\n');
+ function calendar(p,film,title,description,now=new Date()){
+  const start=new Date(p.at*minute),end=new Date((p.at+film.mins)*minute);
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moodframe//Showtimes 4.0//EN','CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT','UID:mf-'+key(p)+'@tataka1-ed.github.io','DTSTAMP:'+stamp(now),
+    'DTSTART:'+stamp(start),'DTEND:'+stamp(end),'SUMMARY:'+esc(title),'DESCRIPTION:'+esc(description),
+    'URL:https://tataka1-ed.github.io/moodframe/#film='+p.id,'END:VEVENT','END:VCALENDAR'];
+  return lines.map(fold).join('\r\n')+'\r\n';
+ }
+ mf.showtimes={day,time,parse,presets,key,decode,active,clash,calendar};
+ mf.installShowtimes=({$,html,icon,show,go,back,heading,cover,load,store,notice,sound,openTicket,share,openList,renderCollection})=>{
+  const I=window.MFI,{t}=I,{films}=mf;
+  const bucket='showtimes-v1';
+  let cached=load(bucket,[]);
+  window.addEventListener('storage',e=>{if(e.key==='mf2-'+bucket||e.key===null)cached=load(bucket,[])});
+  const plans=()=>active(cached,films);
+  const fmtDate=d=>new Intl.DateTimeFormat(I.en()?'en-GB':'zh-CN',{
+   year:d.getFullYear()===new Date().getFullYear()?undefined:'numeric',month:'short',day:'numeric',weekday:'short'
+  }).format(d);
+  const range=p=>{
+   const d=new Date(p.at*minute),end=new Date((p.at+films[p.id].mins)*minute);
+   return time(d)+' – '+time(end)+(day(d)===day(end)?'':t(' 次日',' +1 day'));
+  };
+  const describe=p=>fmtDate(new Date(p.at*minute))+' · '+range(p);
+  const seats=p=>p.seats===2?t('双人','For two'):t('单人','Solo');
+  function write(p,previous){
+   const keep=plans().filter(r=>key(r)!==previous);
+   cached=active(p?[...keep,p]:keep,films);store(bucket,cached);
+  }
+  function edit(state){
+   const {f}=state,now=new Date(),chosen=state.at*minute>+now?new Date(state.at*minute):presets(now)[0];
+   const previous=plans().some(p=>key(p)===key(state))?key(state):null;
+   let date=day(chosen),clock=time(chosen),count=state.seats;
+   function draw(){
+    const now=new Date();
+    const quick=presets(now).map(d=>'<button type="button" data-when="'+d.getTime()+'">'+
+       (day(d)===day(now)?t('今天 ','Today '):t('明天 ','Tomorrow '))+time(d)+'</button>').join('');
+    show('time-plan',heading(t('几点开场？','When shall we start?'),'SHOWTIME')+
+     '<form id="timePlan" data-literal><div class="plan-feature">'+cover(f,true)+
+     '<div><strong>'+html(I.title(f))+'</strong><span>'+html(I.format(f))+'</span></div></div>'+
+     '<div class="plan-quick">'+quick+'</div><div class="plan-fields"><label>'+t('日期','Date')+
+     '<input required type="date" id="planDate" min="'+day(now)+'" max="2099-12-31" value="'+date+'"></label>'+
+     '<label>'+t('当地时间','Local time')+'<input type="time" id="planTime" required value="'+clock+'"></label></div>'+
+     '<div class="plan-seats" role="group" aria-label="'+t('人数','Seats')+'"><button type="button" data-seats="1">'+t('一个人','Solo')+
+     '</button><button type="button" data-seats="2">'+icon('pair')+t('两个人','For two')+'</button></div>'+
+     '<div id="planRail" aria-live="polite"></div><small id="planProblem" role="status"></small>'+
+     '<button class="primary" type="submit" id="planConfirm">'+icon('ticket')+t('保存到我的排期','Save showtime')+'</button>'+
+     '<small class="plan-note">'+t('仅保存在这台设备。改期后请重新分享给朋友。','Saved on this device. Share again if the time changes.')+'</small></form>');
+    const form=$('#timePlan'),submit=$('#planConfirm'),error=$('#planProblem'),rail=$('#planRail');
+    mf.lightFilm($('#panel'),f.id);
+    function sync(){
+     date=$('#planDate').value;clock=$('#planTime').value;
+     const at=parse(date,clock),p={id:f.id,at,seats:count};
+     const issue=at===null||!decode('#plan='+key(p),films)?t('请选择有效的开场时间。','Choose a valid time.'):
+       at*minute<=Date.now()?t('这个时间已过，换个时间吧。','Choose a future start time.'):'';
+     const conflict=issue?null:clash(p,plans(),films,previous);
+     for(const b of form.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',+b.dataset.when===at*minute);
+     for(const b of form.querySelectorAll('[data-seats]'))b.setAttribute('aria-pressed',+b.dataset.seats===count);
+     submit.disabled=!!issue||!!conflict;
+     error.textContent=issue||(conflict?t('与《'+I.title(films[conflict.id])+'》的排期重叠 · ','Overlaps with '+I.title(films[conflict.id])+' · ')+describe(conflict):'');
+     error.hidden=!error.textContent;
+     rail.hidden=!!issue;
+     const end=new Date((at+f.mins)*minute);
+     rail.innerHTML=issue?'':'<div><small>'+t('开场','Start')+'</small><b>'+clock+'</b></div><span>'+I.mins(f.mins)+'</span><div><small>'+
+      (day(end)===date?t('预计散场','Ends'):t('次日散场','Next day'))+'</small><b>'+time(end)+'</b></div>';
+     return p;
+    }
+    form.oninput=sync;form.onTimeTick=sync;
+    for(const b of form.querySelectorAll('[data-when]'))b.onclick=()=>{
+     const d=new Date(+b.dataset.when);$('#planDate').value=day(d);$('#planTime').value=time(d);sync();
+    };
+    for(const b of form.querySelectorAll('[data-seats]'))b.onclick=()=>{count=+b.dataset.seats;sync()};
+    form.onsubmit=e=>{
+     e.preventDefault();const p=sync();if(submit.disabled)return;
+     write(p,previous);Object.assign(state,p,{planned:true});
+     if(location.hash.startsWith('#plan='))history.replaceState(history.state,'',location.pathname+location.search+'#plan='+key(p));
+     back();
+    };
+    sync();
+   }
+   go(draw);
+  }
+  function saveCalendar(p){
+   const f=films[p.id];
+   const data=calendar(p,f,I.title(f)+' · Moodframe',seats(p)+' · '+I.mins(f.mins)+'\n'+t('导演 ','Directed by ')+I.director(f));
+   const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
+   const a=document.createElement('a');a.href=url;a.download='Moodframe-'+p.id+'-'+p.at+'.ics';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  function attach(p){
+   const box=$('#ticketTools');if(!box)return;
+   const saved=plans().some(r=>key(r)===key(p)),future=p.at*minute>Date.now();
+   box.innerHTML='<button id="planEdit">'+icon('clock')+
+    (p.planned?t('改时间','Reschedule'):t('约个时间','Set a time'))+'</button>'+
+    (p.planned?'<button id="planCalendar">'+icon('calendar')+t('导出日历','Calendar')+'</button>'+
+    '<button id="planShare">'+icon('share')+t('分享','Share')+'</button>':'')+
+    (saved?'<button id="planList">'+t('已存入排期','In my schedule')+icon('next')+'</button>':
+     p.planned&&future?'<button id="planAdd">'+icon('check')+t('加入我的排期','Add to schedule')+'</button>':'');
+   $('#planEdit').onclick=()=>edit(p);
+   if($('#planCalendar'))$('#planCalendar').onclick=()=>saveCalendar(p);
+   if($('#planShare'))$('#planShare').onclick=()=>share({slots:[p.f],active:p.id,plan:p});
+   if($('#planList'))$('#planList').onclick=openList;
+   if($('#planAdd'))$('#planAdd').onclick=()=>{
+    const conflict=clash(p,plans(),films);
+    if(p.at*minute<=Date.now()||conflict){edit(p);return}
+    write(p);sound.cue('save');attach(p);$('#planList')?.focus({preventScroll:true});
+   };
+  }
+  function list(){
+   const box=$('#planListBody'),entries=plans();
+   box.innerHTML=entries.map((p,i)=>{
+    const f=films[p.id],now=p.at*minute<=Date.now();
+    return '<article class="plan-row"><button data-plan="'+i+'">'+cover(f,true)+'<div><span>'+
+      html(fmtDate(new Date(p.at*minute)))+' · '+(now?t('放映中','Now showing'):seats(p))+
+      '</span><strong>'+html(I.title(f))+'</strong><small>'+range(p)+'</small></div>'+icon('next')+
+      '</button><button data-remove-plan="'+i+'" aria-label="'+html(t('移除 ','Remove ')+I.title(f))+'">'+icon('x')+'</button></article>';
+   }).join('')||'<div class="empty">'+t('选好电影，点电影票上的「约个时间」，就能在这里查看排期。','Pick a film and tap Set a time on its ticket to schedule it.')+'<button class="outline" data-action="browse">'+t('浏览片库','Browse library')+'</button></div>';
+   for(const b of box.querySelectorAll('[data-plan]')){
+    const p=entries[b.dataset.plan];mf.lightFilm(b,p.id);b.onclick=()=>openTicket(films[p.id],p.seats===2,p.at*minute,true);
+   }
+   for(const b of box.querySelectorAll('[data-remove-plan]'))b.onclick=()=>{
+    const p=entries[b.dataset.removePlan];
+    const row=b.closest('article');
+    row.innerHTML='<span>'+html(t('移除《'+I.title(films[p.id])+'》？','Remove '+I.title(films[p.id])+'?'))+'</span><button class="outline" data-keep>'+t('保留','Keep')+'</button><button data-drop>'+t('移除','Remove')+'</button>';
+    row.querySelector('[data-keep]').onclick=list;
+    row.querySelector('[data-drop]').onclick=()=>{write(null,key(p));renderCollection()};
+    row.querySelector('[data-keep]').focus();
+   };
+  }
+  function next(){
+   const wrap=$('#nextShow');if(!wrap)return;
+   const p=plans()[0];
+   if(!p){wrap.replaceChildren();return}
+   const f=films[p.id],mins=Math.ceil(p.at-Date.now()/minute);
+   const label=mins<=0?t('正在放映','Now showing'):mins<=60?t(mins+' 分钟后开场','Starts in '+mins+' min'):t('下一场','Up next');
+   if(wrap.dataset.key!==key(p)||!wrap.firstElementChild){
+    wrap.dataset.key=key(p);
+    wrap.innerHTML='<button type="button">'+cover(f,true)+'<span><small></small><strong>'+html(I.title(f))+'</strong><span>'+describe(p)+'</span></span>'+icon('next')+'</button>';
+    mf.lightFilm(wrap,p.id);
+    wrap.firstElementChild.onclick=()=>openTicket(f,p.seats===2,p.at*minute,true);
+   }
+   wrap.querySelector('small').textContent=label;
+  }
+  return {plans,attach,list,describe,next};
+ };
+})();
+
+;
 (() => {
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const I=window.MFI,{t,word:W}=I;
 const shapes={
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
  columns:'<rect x="3" y="4" width="7" height="16" rx="1.6"/><rect x="14" y="4" width="7" height="16" rx="1.6"/>',
  next:'<path d="m9 5 7 7-7 7"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
@@ -10522,7 +10722,7 @@ function toggleSave(id,button){
  const on=!saved.has(id); if(on)saved.add(id);else saved.delete(id);
  sound.cue('save');store('saved',[...saved]);updateSaved();
  if(on)projection.favorite(button);
- if(panel.dataset.page==='list'&&listTab!=='watched')renderCollection();
+ if(panel.dataset.page==='list'&&listTab!=='watched'&&listTab!=='plans')renderCollection();
  notice(on?t('《'+byId(id).title+'》已加入片单','Saved '+byId(id).en):'已从片单移除')
 }
 function shelfTile(f){
@@ -10607,6 +10807,35 @@ $('#arrivalStrip').onkeydown=e=>{
  b?.focus({preventScroll:true});b?.scrollIntoView({block:'nearest',inline:'nearest',behavior:moving?'smooth':'instant'});
 };
 $('#showArrivals').onclick=()=>{resetLib();fresh=true;archive();$('#libinfo').scrollIntoView({block:'start',behavior:moving?'smooth':'instant'});$('#library .movie')?.focus({preventScroll:true})};
+let programTime=false;
+const programName=p=>p?t(p.name,p.title||W(p.name)):'';
+function drawPrograms(){
+ $('#programTabs').setAttribute('aria-label',t('片单分类','Browse collections'));
+ for(const button of $$('#programTabs button')){
+   const timed=button.dataset.group==='time';
+   button.textContent=timed?t('按时长','By length'):t('主题片单','Themes');
+   button.setAttribute('aria-pressed',timed===programTime);
+   button.onclick=()=>{
+    if(programTime===timed)return;
+    programTime=timed;program='';drawPrograms();archive();
+    $('#programs').scrollLeft=0;
+    if(moving)for(const [i,card] of $$('.program').entries()){
+     card.animate([{opacity:.25,transform:'translateX(12px)'},{opacity:1,transform:'none'}],
+      {duration:340,easing:'cubic-bezier(.2,.7,.22,1)',delay:i*48,fill:'backwards'});
+    }
+   };
+ }
+ $('#programs').innerHTML=programs.filter(p=>!!p.timed===programTime).map(p=>act('program',
+ '<img alt="" loading="lazy" src="'+p.id+'.webp"><span class="program-copy"><span class="program-en">'+t(p.en,'0'+(programs.indexOf(p)+1)+' / COLLECTION')+'</span><strong>'+html(programName(p))+'</strong><span class="program-total">'+I.count(ordered.filter(p.accept).length)+'</span></span><span class="program-check">'+icon('check')+'</span>',
+ 'program','aria-pressed="'+(program===p.id)+'" data-value="'+p.id+'"')).join('');
+}
+$('#poolPicks').onclick=()=>{
+ if(!pool.length)return;
+ const group=programs.find(p=>p.id===program);
+ const picks=window.MF.shortlist.daily(pool);
+ if(picks.length===1){go(()=>showFilm(picks[0]));return}
+ openThree(picks,{library:true,group,unseen:$('#hide').checked});
+};
 function rebuildLibrary(){
  arrivals();
  const r=$('#region'),a=$('#age'),rv=r.value,av=a.value;
@@ -10618,9 +10847,7 @@ function rebuildLibrary(){
  $('#moreGenres').textContent=W($('#genres').classList.contains('expanded')?'收起类型':'更多类型');
  viewMode();$('#extraLabel').textContent=t('筛选','Filters');
  $('#fresh').innerHTML=W('只看新增')+' <b>'+freshCount+'</b>';
- $('#programs').innerHTML=programs.map(p=>act('program',
- '<img alt="" loading="lazy" src="'+p.id+'.webp"><span class="program-copy"><span class="program-en">'+t(p.en,'0'+(programs.indexOf(p)+1)+' / COLLECTION')+'</span><strong>'+W(p.name)+'</strong><span class="program-total">'+I.count(ordered.filter(p.accept).length)+'</span></span><span class="program-check">'+icon('check')+'</span>',
- 'program','aria-pressed="false" data-value="'+p.id+'"')).join('');
+ drawPrograms();
 }
 function archive(keep=false){
  dirty=false;
@@ -10639,7 +10866,10 @@ function archive(keep=false){
  $$('.program').forEach(b=>b.setAttribute('aria-pressed',b.dataset.value===program));
  const theme=programs.find(p=>p.id===program);
  $('#removeProgram').hidden=!theme;
- if(theme)$('#removeProgram').innerHTML=W(theme.name)+icon('x');
+ if(theme)$('#removeProgram').innerHTML=html(programName(theme))+icon('x');
+ const picks=$('#poolPicks');picks.disabled=!pool.length;
+ picks.innerHTML=icon('frames')+(pool.length===1?t('看详情','Details'):pool.length===2?t('对比两部','See both'):t('帮我挑三部','Pick three'))+icon('next');
+ picks.title=t('只从当前筛选结果中选择','Only from your current results');
  const filtered=!!(fresh||genre||program||opts.query||opts.region||opts.length||opts.age||opts.hide||opts.platform);
  $('#arrivals').hidden=!!opts.query;
  $('#filterName').textContent=opts.region?W(opts.region):t('筛选','Filters');
@@ -10686,7 +10916,7 @@ function shuffle(list){
 }
 $('#resetLib').onclick=resetLib;
 $('#removeProgram').onclick=()=>{program='';archive()};
-$('#surprise').onclick=()=>{if(pool.length){sound.cue('cut');goResults(shuffle(pool),programs.find(p=>p.id===program)?.name||'从当前片库抽取',true)}};
+$('#surprise').onclick=()=>{if(pool.length){sound.cue('cut');goResults(shuffle(pool),programName(programs.find(p=>p.id===program))||'从当前片库抽取',true)}};
 for(const k of [...fields,'hide'])$('#'+k).onchange=()=>archive();
 if('IntersectionObserver' in window){
  new IntersectionObserver(([entry])=>{
@@ -10721,7 +10951,7 @@ function back(){
 dialog.onclose=()=>{
  // A close event is queued. A newly opened dialog already owns the panel.
  if(dialog.open)return;
- if(/^#(?:film=\d{1,3}$|picks=)/.test(location.hash))try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+ if(/^#(?:film=\d{1,3}$|picks=|plan=)/.test(location.hash))try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
  panorama.unmount();sound.quietForPreview(false);document.documentElement.classList.remove('modal-open');historyStack=[];currentPage=null;panel.innerHTML='';panel.dataset.page='';if(dirty)archive(true)};
 dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});
 
@@ -10735,6 +10965,7 @@ function masthead(){
  $('.intro .eyebrow').lastChild.nodeValue=t(' AI 选片 · MOOD CINEMA',' AI FILM FINDER');
  $('#archive .eyebrow').lastChild.nodeValue=t(' FILM LIBRARY',' THE COLLECTION');
  $('#tonight').lastElementChild.textContent=t('今晚三选','Top three');
+ $('#welcomeAgain').textContent=t('重播片头与引导','Replay opening and tour');
  $('#guide').title=t('选片指南','Quick tour');$('#guide').setAttribute('aria-label',$('#guide').title);
  sceneText();hint();updateMotion();$('#holdHint').textContent=t('长按预览','Hold to preview');
  label(full,document.fullscreenElement?'退出全屏':'全屏');
@@ -10873,25 +11104,27 @@ function tonight(){
 }
 $('#tonight').onclick=tonight;
 function shareThree(snapshot){
- const {slots,active}=snapshot;
+ const {slots,active,plan}=snapshot;
  const online=/^https?:$/.test(location.protocol);
- const value=online?location.origin+location.pathname+window.MF.shortlist.encode(snapshot):
+ const value=plan?(online?location.origin+location.pathname+'#plan='+window.MF.showtimes.key(plan):
+   I.title(plan.f)+' · '+window.MF.showtimes.day(new Date(plan.at*60000))+' · '+planner.describe(plan)):
+  online?location.origin+location.pathname+window.MF.shortlist.encode(snapshot):
   slots.map(f=>(active===f.id?'★ ':'')+I.title(f)+' ('+I.mins(f.mins)+')').join(' · ');
  go(()=>{
   let qr='';
   if(online){
    try{
     const code=qrcode(0,'M');code.addData(value,'Byte');code.make();
-    qr='<div class="tri-qr" role="img" aria-label="'+t('扫码打开片单','Scan to open the list')+'">'+code.createSvgTag(4,16)+'</div>';
+    qr='<div class="tri-qr" role="img" aria-label="'+(plan?t('扫码查看电影票','Scan to see the ticket'):t('扫码打开片单','Scan to open the list'))+'">'+code.createSvgTag(4,16)+'</div>';
    }catch{}
   }
-  const title=t('分享这组电影','Share these picks');
-  const list=slots.map(f=>'<li>'+(active===f.id?'★ ':'')+html(I.title(f))+' <small>'+I.mins(f.mins)+'</small></li>').join('');
-  const hint=online?t('扫码查看同一组电影。★ 是你的选择，后续更改不会同步。','Scan to see the same films. ★ marks your pick. Changes stay on each device.'):
+  const title=plan?t('分享电影票','Share showtime'):t('分享这组电影','Share these picks');
+  const list=plan?'<li>'+html(I.title(plan.f))+'<small>'+I.mins(plan.f.mins)+'</small></li><li>'+planner.describe(plan)+'</li>':slots.map(f=>'<li>'+(active===f.id?'★ ':'')+html(I.title(f))+' <small>'+I.mins(f.mins)+'</small></li>').join('');
+  const hint=plan?(online?t('朋友看到的是自己所在时区的时间。改期后需要重新分享。','Friends see their local time. Send a new link if the showtime changes.'):t('离线时可以复制片名和当地放映时间。','Copy the film and local showtime offline.')):online?t('扫码查看同一组电影。★ 是你的选择，后续更改不会同步。','Scan to see the same films. ★ marks your pick. Changes stay on each device.'):
     t('离线版可以复制片名和片长，星标是你现在的选择。','Copy the titles and runtimes offline. The star marks your pick.');
   show('share-three',heading(title,'MOODFRAME')+'<div data-literal class="tri-share">'+qr+'<div class="tri-tools">'+
     '<div class="btnrow">'+
-    '<button id="triCopy" class="primary">'+(online?t('复制链接','Copy link'):t('复制片单','Copy list'))+'</button>'+
+    '<button id="triCopy" class="primary">'+(online?t('复制链接','Copy link'):(plan?t('复制场次','Copy showtime'):t('复制片单','Copy list')))+'</button>'+
     (navigator.share?'<button id="triSend" class="outline">'+icon('share')+t('发送','Send')+'</button>':'')+'</div>'+
     '<input id="triUrl" readonly aria-label="'+title+'" value="'+html(value)+'"></div>'+
     '<ul>'+list+'</ul><p>'+hint+'</p></div>');
@@ -10963,7 +11196,7 @@ function openThree(input,origin,first){
  dismissMatches();
  const shared=!!origin.shared;
  let plan=null;
- const excludeSeen=()=>!shared&&(origin.fromSaved||prefs.hideWatched);
+ const excludeSeen=()=>origin.library?origin.unseen:!shared&&(origin.fromSaved||prefs.hideWatched);
  const available=()=>input.filter(f=>!excludeSeen()||!watched.has(f.id));
  function changeLimit(mins,cutoff=null){
   limit=mins;plan=cutoff;
@@ -10983,14 +11216,14 @@ function openThree(input,origin,first){
   }).join('')+'<button id="triBy" aria-pressed="'+!!plan+'" aria-label="'+t('按散场时间选','Choose finish time')+'">'+icon('clock')+
    (plan?plan.clock:t('几点看完','Finish by'))+'</button></div>'
  }
- const label=()=>origin.fromSaved?t('从想看中选','From saved films'):origin.text?'“'+origin.text+'”':t('今晚三选','Tonight’s picks');
+ const label=()=>origin.library?programName(origin.group)||t('从片库中选','From the library'):origin.fromSaved?t('从想看中选','From saved films'):origin.text?'“'+origin.text+'”':t('今晚三选','Tonight’s picks');
  const pin='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 8 4 4H5l4-4zM12 15v7"/></svg>';
  function render(){
   if(excludeSeen())model.remove(watched);
   const {slots,held,active,count,left,canUndo}=model.read();
   if(!slots.length){show('none',heading(t('这一组都看过了','All caught up'),'MOODFRAME')+act('edit',t('重新选片','Edit search')));return}
   const canDeal=count>slots.length;
-  const hint=origin.fromSaved?t('想看 · 未看过','Saved · Unwatched'):shared?t('朋友的片单 · ★ '+I.title(first),'Friend’s pick · ★ '+I.title(first)):origin.text?label():describe(origin.query)||t('每天一组，挑部好片。','Daily picks');
+  const hint=origin.library?label():origin.fromSaved?t('想看 · 未看过','Saved · Unwatched'):shared?t('朋友的片单 · ★ '+I.title(first),'Friend’s pick · ★ '+I.title(first)):origin.text?label():describe(origin.query)||t('每天一组，挑部好片。','Daily picks');
   const lockHint=t('点图钉留住喜欢的，再换一组。','Pin a favourite and shuffle the rest.');
   const card=(f,i)=>{
    const locked=held.has(f.id),title=html(I.title(f));
@@ -11004,7 +11237,7 @@ function openThree(input,origin,first){
   };
   const header=heading(slots.length===3?t('今晚，三选一','Three for tonight'):t('今晚的候选','Tonight’s picks'),'SCREEN TEST');
   show('three',header+'<div class="tri-content" data-literal>'+
-    '<div class="tri-context"><span>'+html(hint)+'</span>'+(origin.fromSaved?act('back',t('看片单','My list'),'tri-edit'):act('edit',shared?t('自己选','Find films'):t('修改','Edit'),'tri-edit'))+
+    '<div class="tri-context"><span>'+html(hint)+'</span>'+(origin.library?act('close',t('回片库','Library'),'tri-edit'):origin.fromSaved?act('back',t('看片单','My list'),'tri-edit'):act('edit',shared?t('自己选','Find films'):t('修改','Edit'),'tri-edit'))+
     (slots.length>1?'<button id="triCompare" type="button">'+icon('columns')+t('对比','Compare')+'</button>':'')+
     '<button id="triShare">'+icon('share')+t('分享','Share')+'</button></div>'+
     (shared?'<p class="shared-saved" hidden></p>':'')+
@@ -11256,6 +11489,8 @@ function showFilm(f,context='',n=0,count=0,fromLibrary=false,origin=null){
 function updateFinishTimes(){
  if(document.hidden||!dialog.open)return;
  $('#cutoffForm')?.onTimeTick?.();
+ $('#timePlan')?.onTimeTick?.();
+ if($('#nextShow'))planner.next();
  const gap=$('#cutoffMargin');
  if(gap){
   const delta=Math.floor(Number(gap.dataset.time)/60000)-Math.floor(Date.now()/60000)-Number(gap.dataset.mins);
@@ -11292,24 +11527,41 @@ function renderCollection(){
  const list=personal?taste:[...(listTab==='saved'?saved:watched)].reverse().map(byId);
  const pending=listTab==='saved'?list.filter(f=>!watched.has(f.id)):[];
  const empty=personal?(saved.size?'暂时没有合适的新片，试试收藏其他电影。':'先收藏一部喜欢的电影，这里就会出现相似的新片。'):listTab==='saved'?'点海报上的爱心，把想看的电影留在这里。':'在电影详情中标记看过，留下观影记录。';
- $('#listBody').innerHTML='<div class="filter">'+chip(t('想看 · ','Saved · ')+saved.size,'tab','saved',listTab==='saved')+chip(t('看过 · ','Watched · ')+watched.size,'tab','watched',listTab==='watched')+chip('猜你喜欢','tab','taste',personal)+'</div>'+
+ const tabs='<div class="filter">'+chip(t('想看 · ','Saved · ')+saved.size,'tab','saved',listTab==='saved')+chip(t('看过 · ','Watched · ')+watched.size,'tab','watched',listTab==='watched')+chip('猜你喜欢','tab','taste',personal)+
+ chip(t('排期 · ','Plans · ')+planner.plans().length,'tab','plans',listTab==='plans')+'</div>';
+ if(listTab==='plans'){
+  $('#listBody').innerHTML=tabs+'<div id="planListBody" data-literal></div><p class="small local" data-literal>'+t('显示本机尚未结束的场次。日历中的活动需单独管理。','Upcoming and current showtimes on this device. Manage exported calendar events separately.')+'</p>';
+  planner.list();return;
+ }
+ $('#listBody').innerHTML=tabs+
+ (listTab==='saved'?'<div id="nextShow" data-literal></div>':'')+
  '<div class="compare-tools"><button class="compare-mode" data-literal></button>'+
  (pending.length?'<button id="savedTonight" class="view-three" data-literal>'+icon('frames')+t('从 '+pending.length+' 部未看的电影里选','Pick from '+pending.length+' unwatched')+'</button>':'')+'</div><div class="compare-bar" data-literal hidden></div>'+
  (list.length?'<div class="posters">'+list.map((f,i)=>tile(f,false,i<8)).join('')+'</div>':'<div class="empty">'+empty+act('browse','浏览片库')+'</div>')+'<p class="small local">'+(personal?t('根据收藏影片的导演、风格和情绪推荐，自动跳过想看和看过的影片。','Based on the directors, styles and moods you save. Saved and watched titles are excluded. '):'')+t('片单保存在当前浏览器中。','Your list is stored in this browser.')+'</p>';I.paint($('#listBody'));updateSaved();
- comparisons.redraw();
+ comparisons.redraw();planner.next();
  if(pending.length)$('#savedTonight').onclick=()=>openThree(window.MF.shortlist.daily(pending),{fromSaved:true})
 }
 $('#saved').onclick=()=>{listTab='saved';go(collection)};
-function ticket(f,pair=false){
- const start=ticketInfo?.start||new Date(),end=new Date(start.getTime()+60000*f.mins);
+function openList(){listTab='plans';go(collection)}
+const planner=window.MF.installShowtimes({$,html,icon,show,go,back,heading,cover,load,store,notice,sound,openTicket,share:shareThree,openList,renderCollection});
+function openTicket(f,pair=false,at=Date.now(),planned=false){
+ const state={f,id:f.id,at:Math.floor(at/60000),seats:pair?2:1,planned};
+ go(()=>ticket(state))
+}
+function ticket(state){
+ const {f,planned}=state,pair=state.seats===2;
+ const start=new Date(state.at*60000),end=new Date(start.getTime()+60000*f.mins);
  const date=start.getFullYear()+'.'+pad(start.getMonth()+1)+'.'+pad(start.getDate()), time=d=>pad(d.getHours())+':'+pad(d.getMinutes());
  const schedule=time(start)+' – '+time(end)+(start.toDateString()===end.toDateString()?'':' (+1)');
  const id=(pair?'MF2-':'MF-')+date.replaceAll('.','').slice(2)+'-'+String(f.id+1).padStart(3,'0')+pad(start.getHours())+pad(start.getMinutes());
  window.MF.lightFilm(panel,f.id);
- show('ticket',heading(pair?'我们的双人票':'今晚的电影票',pair?'SCREENING FOR TWO':'PRIVATE SCREENING')+
+ show('ticket',heading(planned?t('放映安排','Your showtime'):pair?'我们的双人票':'今晚的电影票',pair?'SCREENING FOR TWO':'PRIVATE SCREENING')+
  '<div class="paper"><div class="stubtop">'+t('幕间　MOODFRAME','MOODFRAME')+'<span>'+(pair?'ADMIT TWO':'ADMIT ONE')+'</span></div><div class="ticketFace"><div class="ticketArt">'+cover(f,true)+'</div><div><div class="ticketTitle">'+html(I.title(f))+'</div><div class="ticketEn">'+html(t(f.en,f.title))+'</div><div class="ticketMins">'+f.year+' · '+I.mins(f.mins)+'</div></div></div>'+
  '<div class="stubline"><div><small>日期</small>'+date+'</div><div><small>放映时间</small>'+schedule+'</div></div><div class="stubfoot"><div class="barcode"></div><span>'+id+'</span></div></div>'+
- '<p class="small">'+t((pair?'按选定时间':'按现在开场')+'估算，共 '+f.mins+' 分钟。观影纪念票，不作入场凭证。',(pair?'Chosen showtime · ':'Starting now · ')+I.mins(f.mins)+'. Souvenir only, not valid for admission.')+'</p>'+cinema.whereButton(f)+'<div class="btnrow">'+act('close','完成')+act('download','保存票根','primary')+'</div>');
+ '<div class="ticket-tools" id="ticketTools" data-literal></div>'+
+ '<p class="small" data-literal>'+t((planned?'按本机时间显示':pair?'按选定时间估算':'按现在开场估算')+'，共 '+f.mins+' 分钟。观影纪念票，不作入场凭证。',(planned?'Local time · ':pair?'Chosen showtime · ':'Starting now · ')+I.mins(f.mins)+'. Souvenir only, not valid for admission.')+'</p>'+
+ '<div class="ticket-extras">'+cinema.whereButton(f)+'<button class="ticket-detail" data-action="detail" data-id="'+f.id+'">'+t('影片详情','Film details')+icon('next')+'</button></div><div class="btnrow">'+act('close','完成')+act('download','保存票根','primary')+'</div>');
+ planner.attach(state);
  ticketInfo={f,date,schedule,id,pair,start};if(!changing)sound.cue('print')
 }
 function download(){
@@ -11319,7 +11571,7 @@ function download(){
  function line(text,x,y,font,color='#152420',align='left',width=950){c.fillStyle=color;c.textAlign=align;c.font=font;c.fillText(text,x,y,width)}
  // File URLs may taint a canvas. Keep the printed edition available offline.
  const art=$('.ticketArt img');
- const photo=location.protocol!=='file:'&&art?.complete&&art.naturalWidth>0;
+ const photo=art?.complete&&art.naturalWidth>0&&(location.protocol!=='file:'||art.currentSrc.startsWith('data:image/'));
  const red='#a8391f',ink='#152420';
  c.fillStyle=red;c.fillRect(50,50,1100,12);
  line('幕间    M O O D F R A M E',110,140,'bold 34px sans-serif','#b04425');
@@ -11375,7 +11627,7 @@ const report=window.MF.installReport({$,html,icon,act,heading,show,go,cover,noti
 const screening=window.MF.installScreening({$,html,icon,act,chip,cover,heading,show,go,back,goResults,showFilm,byId,watched,goals,exclusions,updateSaved,notice,sound,dialog,panel,preferences:()=>({...prefs})});
 $('#home').onclick=()=>screening.chat();
 const rooms=window.MF.installRooms({$,html,icon,cover,heading,show,go,back,showFilm,dialog,panel,notice,sound,goals,preferences:()=>({...prefs}),startLocal:screening.pair,
- toggleSound,isMuted:()=>muted,whereButton:cinema.whereButton,makeTicket:(f,at)=>{ticketInfo={start:at?new Date(at):new Date()};go(()=>ticket(f,true))}});
+ toggleSound,isMuted:()=>muted,whereButton:cinema.whereButton,makeTicket:(f,at)=>openTicket(f,true,at||Date.now())});
 $('#pair').onclick=()=>rooms.open();
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -11402,7 +11654,7 @@ document.addEventListener('click',e=>{
    dirty=true;store('watched',[...watched]);b.setAttribute('aria-pressed',watched.has(f.id));b.innerHTML=icon('check')+W(watched.has(f.id)?'已看过':'标记看过');
    notice(watched.has(f.id)?'已加入观影记录':'已从观影记录移除');break
   }
-  case 'ticket':ticketInfo=null;go(()=>ticket(f,b.dataset.pair==='true'));break;
+  case 'ticket':openTicket(f,b.dataset.pair==='true');break;
   case 'trailer':cinema.preview(f);break;
   case 'where':cinema.where(f);break;
   case 'report':report.open();break;
@@ -11598,7 +11850,51 @@ const spotlight=window.MF.installGuide({$,t,icon,query,hint,store,guidedPick,mov
  demo:()=>(query.value.trim()||Object.values(prefs).some(Boolean))?'':t('90 分钟内的喜剧','90 min comedy'),
  clear:()=>{dismissMatches();setMixer(false)}});
 $('#guide').onclick=spotlight.start;
+// #welcome replays the whole sequence. Deep links never start an automatic tour.
+let stopOpening=null;
+function playOpening(withGuide){
+ const doc=document.documentElement,gate=$('.overture'),skip=$('#cutTitle');
+ if(!moving||reduce.matches){if(withGuide)spotlight.start();return}
+ const events=new AbortController(),options={signal:events.signal};
+ let fallback;
+ function finish(continueToGuide){
+  clearTimeout(fallback);events.abort();stopOpening=null;
+  doc.classList.remove('debut');skip.hidden=true;
+  if(continueToGuide&&withGuide&&!location.hash&&!dialog.open)spotlight.start();
+ }
+ const advance=()=>finish(true);
+ stopOpening=()=>finish(false);
+ skip.querySelector('span').textContent=t('跳过片头  ›','Skip intro  ›');
+ skip.hidden=false;doc.classList.add('debut');
+ skip.addEventListener('click',advance,options);
+ gate.addEventListener('animationend',e=>{if(e.target===gate&&e.animationName==='gate')advance()},options);
+ window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'||e.key==='Enter'||e.key===' '){e.preventDefault();advance()}
+  else if(e.key==='Tab')stopOpening();
+ },options);
+ window.addEventListener('wheel',stopOpening,{passive:true,signal:events.signal});
+ reduce.addEventListener('change',advance,options);
+ fallback=setTimeout(advance,2000);
+}
 function sceneLink(){
+ stopOpening?.();
+ if(location.hash==='#plans'||location.hash.startsWith('#plan=')){
+   const list=location.hash==='#plans';
+   const plan=window.MF.showtimes.decode(location.hash,films);
+   if(!plan)history.replaceState(history.state,'',location.pathname+location.search);
+   if(!list&&!plan){notice(t('排期链接无效，请重新分享。','Invalid showtime. Ask for a new link.'));return true}
+   const enter=()=>list?openList():openTicket(films[plan.id],plan.seats===2,plan.at*60000,true);
+   if(dialog.open)dialog.close();
+   enter();
+   return true
+ }
+ if(location.hash==='#time'){
+   history.replaceState(history.state,'',location.pathname+location.search);
+   if(dialog.open)dialog.close();
+   programTime=true;drawPrograms();resetLib();
+   requestAnimationFrame(()=>$('.repertoire').scrollIntoView({block:'start'}));
+   return true;
+ }
  if(location.hash==='#compare'){
    history.replaceState(history.state,'',location.pathname+location.search);
    if(dialog.open)dialog.close();
@@ -11633,18 +11929,13 @@ function sceneLink(){
    }else run();
    return true
  }
- if(location.hash==='#intro'){
-   if(dialog.open)dialog.close();
+ if(location.hash==='#intro'||location.hash==='#welcome'){
+   const both=location.hash==='#welcome';
    history.replaceState(history.state,'',location.pathname+location.search);
+   if(dialog.open)dialog.close();
    window.scrollTo({top:0,behavior:'instant'});
-   if(moving){
-     const doc=document.documentElement;
-     doc.classList.add('debut');
-     const skip=()=>{doc.classList.remove('debut');for(const key of ['pointerdown','keydown','wheel'])window.removeEventListener(key,skip,true)};
-     for(const key of ['pointerdown','keydown','wheel'])window.addEventListener(key,skip,{capture:true,passive:true});
-     setTimeout(skip,2550)
-   }
-   return true
+   playOpening(both);
+   return true;
  }
  const movie=/^#film=(\d{1,3})$/.exec(location.hash);
  if(movie&&byId(movie[1])){
@@ -11664,9 +11955,8 @@ function sceneLink(){
 }
 window.addEventListener('hashchange',sceneLink);
 narrow.addEventListener('change',()=>{if($('#coach').open)spotlight.refresh()});
-const directEntry=!!location.hash;
+const firstLook=!location.hash&&!scrollY&&document.documentElement.classList.contains('first-look')&&!load('spotlight31',false);
+window.clearFirstLook?.();
 if(!sceneLink())rooms.openLink();
-if(!directEntry&&!dialog.open&&!scrollY&&!document.documentElement.dataset.titleOnly&&
-   document.documentElement.classList.contains('first-look')&&!load('spotlight31',false))spotlight.start();
-document.documentElement.classList.remove('first-look');
+if(firstLook&&!dialog.open)playOpening(true);
 })();

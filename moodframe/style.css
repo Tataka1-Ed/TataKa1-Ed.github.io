@@ -2910,3 +2910,139 @@ body:has(#modal[open] [data-page=side]) #notice{bottom:max(107px,calc(95px + env
  .draw-posters{width:min(26svh,28vw)}
  .draw-info b{-webkit-line-clamp:1}
 }
+
+/* The first exposure leads into the interactive guide. */
+#cutTitle[hidden]{display:none}
+#cutTitle{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:51;cursor:pointer;touch-action:manipulation}
+#cutTitle span{position:absolute;right:max(5vw,18px);bottom:max(calc(19px + env(safe-area-inset-bottom)),3.1svh);display:flex;align-items:center;justify-content:center;color:#fff2dc;font:500 14px/1.2 system-ui,sans-serif;min-height:40px;padding:0 17px;border-radius:25px;border:1px solid #f1ddbd59;background:#0b1515bc}
+#cutTitle:hover span{border-color:#ffc193}
+.debut .reel-meter{position:absolute;height:2px;bottom:max(calc(38px + env(safe-area-inset-bottom)),calc(3.1svh + 20px));left:5vw;width:min(39vw,220px);background:#fff2;overflow:hidden}
+.reel-meter i{display:block;width:100%;height:100%;background:#ff986c;transform-origin:left;animation:meterIn 1.7s linear both}
+@media(max-width:670px){
+ .debut .leader{inset:4% 0 11%}
+ .debut .titlecard{max-width:90vw}
+ .debut .titlecard div{font-size:16.2vw}
+}
+/* Showtimes. A luminous line links the two clock readings across midnight. */
+#panel[data-page=time-plan]{background:radial-gradient(ellipse at 10% 10%,color-mix(in srgb,var(--film-light) 21%,transparent),transparent 60%),radial-gradient(ellipse at 97% 80%,color-mix(in srgb,var(--film-rim) 20%,transparent),transparent 55%),#0e1615}
+#panel:is([data-page=ticket],[data-page=time-plan]) .panel-head{margin-bottom:8px}
+#panel[data-page=ticket] .paper{margin:16px auto 14px}
+#panel[data-page=ticket] p.small{font-size:.83rem;margin:10px auto;line-height:1.55;color:#f1ead6b9}
+#panel[data-page=ticket] .btnrow{margin-top:12px}
+.ticket-tools,.ticket-extras,.plan-quick,.plan-seats,.plan-fields,.plan-row,.plan-row button,.plan-feature,#planRail{display:flex;align-items:center;gap:10px;min-width:0}
+.ticket-tools{flex-wrap:wrap;gap:7px}
+.ticket-tools button,.plan-quick button,.plan-seats button{border-radius:11px;border:1px solid #e2e9d937;font-size:.91rem;min-height:44px;gap:6px;color:#fff2dd;padding:7px 10px}
+.ticket-tools button{flex:1 0 auto}
+.ticket-tools button:hover,.plan-quick button:hover,.plan-row button:hover{color:#ffbe91;border-color:#ffae79}
+.ticket-tools #planEdit,.plan-seats [aria-pressed=true],.plan-quick [aria-pressed=true]{border-color:#f3ae7d91;color:#ffcb9d;background:linear-gradient(135deg,#eb8a5529,#ff8b5610)}
+.ticket-tools :is(#planList,#planAdd){flex:1 1 100%;color:#a5e1c6;border:none;min-height:33px;padding:2px}
+.ticket-extras{justify-content:space-between}
+.ticket-extras .ticket-detail{font-size:.93rem;gap:4px;min-height:40px;color:#dfc6a9}
+#timePlan{display:grid;gap:17px;margin-top:16px;grid-template-columns:minmax(0,1fr)}
+.plan-feature{gap:16px;padding:0 0 14px;border-bottom:1px solid #e9dac92b}
+.plan-feature img,.plan-row img{flex:none;width:60px;aspect-ratio:2/3;object-fit:cover;border-radius:6px;box-shadow:0 4px 16px #0006}
+.plan-feature strong,.plan-row strong{display:block;font:500 1.35rem/1.32 var(--song);overflow-wrap:anywhere}
+.plan-feature span,.plan-row small{font-size:.91rem;color:#e9d9c7c9;display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+.plan-quick{flex-wrap:wrap;gap:7px}
+.plan-quick button{min-height:39px;font-size:.87rem;border-radius:24px;font-variant-numeric:tabular-nums}
+.plan-fields label{display:grid;gap:5px;min-width:0;flex:1;font-size:14px;color:#dbc6b2}
+.plan-fields label:first-child{flex:1.38}
+.plan-fields input{appearance:none;-webkit-appearance:none;min-width:0;width:100%;max-width:100%;height:49px;color-scheme:dark;display:block;padding:8px 11px;box-sizing:border-box;font:500 16px system-ui,sans-serif;border:1px solid #efdcbb50;background:#060e0ebd;border-radius:10px;color:#fff3de}
+.plan-fields input::-webkit-date-and-time-value{text-align:left}
+.plan-fields input:focus{outline:2px solid #efb488;outline-offset:2px}
+.plan-seats button{flex:1}
+#planRail:not([hidden]){justify-content:space-between;padding:15px 2px 0;border-top:1px solid #e9dac92b}
+#planRail small,#planProblem,.plan-note{display:block;font-size:14px;color:#d2d5c8}
+#planProblem[hidden],#planRail[hidden]{display:none}
+#planRail b{font:500 clamp(1.8rem,7vw,2.15rem)/1.3 var(--mono);letter-spacing:-.07em;font-variant-numeric:tabular-nums;color:#ffdbb4}
+#planRail>div:last-child{text-align:right}
+#planRail span{flex:1;display:flex;align-items:center;gap:6px;white-space:nowrap;justify-content:center;font-size:.83rem;color:#fab07d}
+#planRail span:before,#planRail span:after{content:'';height:2px;flex:1;background:linear-gradient(90deg,#ffffff1a,#ffb17a)}
+#planRail span:after{transform:scaleX(-1)}
+#planProblem{color:#ffb68d;line-height:1.5}
+#planConfirm{width:100%;min-height:46px}
+#planConfirm:disabled{opacity:.46;cursor:default}
+.plan-note{font-size:.82rem;text-align:center;line-height:1.45;margin-top:-7px}
+#planListBody{display:grid;gap:10px;margin:18px 0}
+.plan-row{border:1px solid #f5dec731;padding:10px 8px 10px 12px;border-radius:13px;position:relative;overflow:hidden}
+.plan-row button[data-plan]{text-align:left;flex:1;gap:16px}
+.plan-row button[data-plan]:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 10% 50%,color-mix(in srgb,var(--film-light) 21%,transparent),transparent 68%);z-index:-1}
+.plan-row button[data-plan] svg{margin-left:auto}
+.plan-row [data-remove-plan]{width:42px;height:44px;color:#efd9c7b5;flex:none}
+.plan-row [data-drop]{min-height:44px;padding:4px 12px;color:#ff956f}
+.plan-row>span{flex:1;overflow-wrap:anywhere}
+.plan-row button span{font-size:14px;color:#fac392}
+.plan-row strong{margin-top:4px}
+#listBody .filter{flex-wrap:wrap}
+@media(max-width:550px){
+ #panel:is([data-page=time-plan],[data-page=ticket]){padding:17px 5vw 20px}
+ #timePlan{gap:13px}
+ .plan-fields{gap:7px}
+ .plan-fields input{padding-inline:6px}
+ .ticket-tools button{font-size:14px;padding:6px 7px;gap:4px}
+ .ticket-tools button svg{width:17px}
+ .plan-feature img,.plan-row img{width:51px}
+ .plan-row button[data-plan]{gap:10px}
+ .plan-row button[data-plan] svg{display:none}
+ .plan-row strong{font-size:1.17rem}
+ .plan-row small,.plan-row button span{font-size:13px}
+ .plan-quick button{font-size:13px;padding:6px 10px}
+ #panel #listBody .filter button{padding-inline:10px;font-size:14px}
+ #panel #listBody .filter{gap:6px}
+}
+@media(max-width:368px){
+ #panel[data-page=ticket] .ticket-tools button{font-size:13px}
+ #panel[data-page=ticket] .ticket-tools button:not(:only-child) svg{display:none}
+ .plan-fields label:first-child{flex:1.25}
+ .plan-fields input{font-size:14px;padding-inline:2px}
+ .plan-quick{gap:5px}
+ .plan-quick button{padding-inline:7px}
+ #panel #listBody .filter button{font-size:13px;padding-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #planRail span:before{animation:meterIn .58s ease-out both;transform-origin:left}
+ body:not(.still) .plan-feature img{animation:stampIn .42s ease-out}
+}
+.repertoire,#programTabs,#poolPicks{display:flex;align-items:center;gap:8px}
+.repertoire{justify-content:space-between;scroll-margin-top:15px;margin:24px 0 10px}
+#programTabs{padding:4px;gap:0;background:#f8eed309;border-radius:25px;border:1px solid #efe1be24}
+#programTabs button{font-size:15px;min-height:37px;padding:6px 16px;color:#d3d2ca;border-radius:20px}
+#programTabs [aria-pressed=true]{color:#ffdfbf;background:#ed98662b;box-shadow:inset 0 0 0 1px #ffb58052}
+#poolPicks{color:#ffc095;min-height:43px;font-size:15px}
+#poolPicks svg{width:17px;height:17px}
+#poolPicks:hover{color:#ffeddb}
+.repertoire+#programs{margin-top:6px}
+#programs .program:before{background:linear-gradient(90deg,#071112dc 0%,#08100f68 66%,#08090916)}
+#welcomeAgain{color:#e0b08a}
+#panel[data-page=ticket] .ticket-extras .where{padding:0}
+.ticket-extras .where,.ticket-extras .ticket-detail{white-space:nowrap;font-size:14px;gap:5px}
+@media(max-width:560px){
+ #programTabs button{font-size:14px;min-height:34px;padding-inline:12px}
+ #poolPicks{gap:5px;font-size:14px}
+ .repertoire{margin-top:16px}
+ #programs .program strong{font-size:clamp(18px,5.6vw,24px)}
+}
+@media(max-width:370px){
+ #programTabs button{font-size:13px;padding-inline:9px}
+ #poolPicks{font-size:13px}
+ #poolPicks [data-icon=frames]{display:none}
+ #panel:is([data-page=ticket],[data-page=list]) .panel-head .micro{font-size:9px;letter-spacing:.04em}
+ .ticket-extras .where,.ticket-extras .ticket-detail{font-size:13px}
+ .ticket-extras .ticket-detail svg{display:none}
+ :lang(en) #panel #listBody .filter{display:grid;grid-template-columns:1fr 1fr}
+ .plan-row button span,.plan-row small{font-size:12px}
+ .plan-row{gap:4px;padding-inline:8px}
+ .plan-row img{width:44px}
+}
+#nextShow button{display:flex;width:100%;text-align:left;gap:13px;justify-content:flex-start;padding:11px 14px;border:1px solid #ffebcd2b;border-radius:12px;background:radial-gradient(ellipse at 1% 5%,color-mix(in srgb,var(--film-light) 23%,transparent),transparent 90%),#121918;margin-bottom:16px}
+#nextShow img{width:47px;height:70px;flex:none;object-fit:cover;border-radius:4px}
+#nextShow svg{margin-left:auto;flex:none}
+#nextShow small{color:#ffca9e;font-size:13px}
+#nextShow strong{font:500 1.18rem/1.35 var(--song);display:block;margin:2px 0;overflow-wrap:anywhere}
+#nextShow span span{font:13px/1.3 system-ui,sans-serif;color:#ded3c7;font-variant-numeric:tabular-nums}
+/* The GitHub shell arrives before the inlined catalogue on slow networks. */
+.first-look .overture{display:grid;position:fixed;inset:0;z-index:49;place-items:center;pointer-events:none;background:#080c0a;color:#ffebd1}
+.first-look .overture>*{display:none}
+.first-look .overture:before{content:"幕间　Moodframe";font:italic 24px/1.3 var(--song);letter-spacing:.03em}
+#listBody:not(:has(.posters)) .compare-tools:has(.compare-mode[aria-pressed=false]:only-child){display:none}
+#listBody:has(#nextShow button) .empty{padding:18px 0}
