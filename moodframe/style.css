@@ -2337,6 +2337,66 @@ html.guiding{overflow:hidden;scroll-behavior:auto}
  :lang(en) .topline .brand{font-size:.93rem;gap:3px}
 }
 
+/* Model settings stay next to the search heading, clear of the text field. */
+#projector #modelHome{min-height:38px;white-space:nowrap;letter-spacing:.14em;gap:10px;justify-content:flex-start}
+#projector #modelHome svg{width:13px;height:9px;fill:none;stroke:currentColor;stroke-width:1.6;margin-left:-4px}
+#projector #modelHome:hover,#projector #modelHome.using{color:#fff5df}
+#projector #modelHome:after{width:clamp(18px,4.2vw,64px)}
+#projector #modelHome.using i{filter:drop-shadow(0 0 5px var(--reel-ink))}
+#panel .finder-info{margin:20px 0;padding:14px 17px 6px;border-radius:12px;border:1px solid #ffbc923d;background:linear-gradient(145deg,#6736254d,#101c1a77)}
+#panel .finder-info h3{color:#ffc6a6;margin:2px 0 8px}
+#panel .finder-info h3:before{content:"";display:inline-block;width:8px;height:8px;background:#a8e3c3;box-shadow:0 0 11px #84c9ae66;border-radius:50%;margin-right:8px;vertical-align:middle}
+#panel[data-page=model] progress{max-width:100%;accent-color:#ff9169}
+.moodSwitch{display:inline-flex;gap:6px;min-height:36px;padding:5px 12px;border-radius:23px;color:#ffe3c7;
+ border:1px solid #ffddad50;background:linear-gradient(125deg,#ffbe8024,#ffebcb09),#121b1ae6;flex:none;
+ font:500 .875rem/1.25 system-ui;white-space:nowrap;letter-spacing:.015em}
+.moodSwitch svg{height:16px;width:16px;color:#ffcd95}
+.moodSwitch:is(:hover,:focus-visible){border-color:#ffc197;background-color:#3e2a1f}
+.moodRead{display:flex;align-items:center;gap:9px;margin:12px 0}
+.moodRead .readback{flex:1;min-width:0;margin:0}
+#panel .moodLine{display:block;font-size:.92rem;color:#ffcfab;font-weight:550;line-height:1.45;margin-bottom:4px}
+#understood:has(.moodSwitch){padding:2px 0;gap:7px 10px}
+@media(max-width:670px){
+ #projector #modelHome{gap:7px;font-size:.75rem;letter-spacing:.08em}
+ #projector #modelHome:after{width:18px;margin:0}
+ #understood:has(.moodSwitch){gap:6px}
+ #understood:has(.moodSwitch) b{font-size:.78rem;gap:4px}
+ #understood:has(.moodSwitch) .view-three,.moodSwitch{font-size:.81rem;padding-inline:10px}
+ .moodRead{flex-wrap:wrap}
+ .moodRead .readback{padding:8px;gap:5px;flex-wrap:wrap}
+ .moodRead .readback span{flex:1 1 86px}
+}
+@media(max-width:375px){
+ #projector #modelHome:after{display:none}
+ #projector #modelHome{letter-spacing:.04em}
+ #understood:has(.moodSwitch) .view-three svg{display:none}
+ .moodRead .readback em{display:none}
+}
+
+/* Make space above the live results when the interpretation spans two rows. */
+@media(max-width:670px){
+ #projector .hero:has(#understood:not([hidden]),#matches:not([hidden])) #wander{top:14px;min-height:0;--w:35px}
+ #projector .hero:has(#understood:not([hidden]),#matches:not([hidden])) #holdHint{display:none}
+ #projector #understood:has(.moodSwitch) b{flex:none}
+ #projector #understood:has(.moodSwitch) span:not([data-icon]){flex:1 1 66px}
+ #projector #understood:has(.moodSwitch).longReading>span{flex-basis:calc(100% - 50px);text-wrap:pretty}
+ #projector #understood:has(.moodSwitch).longReading .view-three{margin-left:0}
+ #projector #understood:has(.moodSwitch).longReading .moodSwitch{margin-left:39px}
+ #projector #understood:has(.moodSwitch) .moodSwitch,#projector #understood:has(.moodSwitch) .view-three{min-height:37px;padding:5px 9px}
+}
+@media(max-width:670px) and (max-height:740px){
+ #projector .hero:has(#understood:not([hidden]),#matches:not([hidden])) #wander{--w:28px;gap:5px}
+ #projector .hero:has(#understood:not([hidden]),#matches:not([hidden])) h1{font-size:clamp(36px,12vw,50px);margin:9px 0 15px}
+}
+
+@media(max-width:360px){
+ #projector #understood:has(.moodSwitch) button{font-size:.77rem;padding-inline:8px}
+ #projector #understood:has(.moodSwitch) button svg{display:none}
+ #projector #understood:has(.moodSwitch) button>span{display:none}
+ #projector #understood:has(.moodSwitch) .view-three{margin-left:0}
+ #projector #understood:has(.moodSwitch)>span{font-size:.82rem;flex-basis:56px}
+}
+
 #projector #quick{flex-wrap:nowrap;gap:7px;max-width:100%}
 #projector #quick button{white-space:nowrap;padding-inline:clamp(8px,1.05vw,14px)}
 #projector #quick #tonight,.view-three{color:#ffd5b3;border:1px solid #ffb08175;background:#582d1c73;gap:6px}
