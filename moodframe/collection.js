@@ -2270,6 +2270,18 @@ window.MF_EN = [
       for(let i=results.length-1;i>=0;i--)if(results[i].score<=0)results.splice(i,1);
     }
     const ordered=results.sort((a,b)=>b.score-a.score || a.film.id-b.film.id);
+    // Separate similarly named versions in the first row of broad mood searches.
+    // No result is dropped. Direct title, plot and director searches keep their order.
+    if(ordered.length>3&&!like&&!direct&&!director&&!semantic?.scene&&(semantic?.theme||mood||parsed.goal)){
+      const family=f=>f.title.split(/[（(：:·\s]/)[0].replace(/(?:第?[一二三四五]|\d+)部?$/,'');
+      const seen=new Set();
+      for(let i=0;i<3;i++){
+        const k=ordered.findIndex((r,j)=>j>=i&&!seen.has(family(r.film)));
+        if(k>i)ordered.splice(i,0,...ordered.splice(k,1));
+        const key=family(ordered[i].film);
+        if(key.length>=2)seen.add(key);
+      }
+    }
     // Show a shortlist for descriptive requests, not hundreds of loose associations.
     const shortlist=semantic && !direct && !like && (semantic.theme||semantic.scene||!required.length&&!anyRegion.length&&!either.length);
     return (shortlist&&!options.full?ordered.slice(0,12):ordered).map(x=>x.film);
@@ -3216,7 +3228,7 @@ window.MF_EMBED={"dim":160,"words":"的 die the le for per van and les ga 在 in
    const shared=clues(q,film);
    tags.unshift(shared.length?shared.join(' · '):I.en()?'Plot clues':'剧情线索');
   }
-  return [...new Set(tags)];
+  return [...new Set(tags)].filter(v=>v!=='轻松'||q.meaning?.kind!=='spent');
  }
  mf.semantic={prepare,analyze,score,labels,build,typo};
 })();
@@ -3294,6 +3306,8 @@ window.MF_AFFECT={"words":["about","action","afford","after","alive","all","almo
    const parts=plain.split(/[,，。!！?？;；]|但(?:是)?|不过|\b(?:but|yet|and)\b/).map(normalize).filter(Boolean);
    const all=normalize(plain);
    if(!all)return null;
+   if(/^(?:今晚|今天|我|想|自己|就|打算|准备|在家)*(?:一个人|独自)(?:想)?看(?:部|个|一部)?(?:电影|片)?$/.test(all)||
+      /^(?:watching|watch)(?:amovie|afilm)?(?:alone|solo|bymyself)(?:tonight)?$/i.test(all.replace(/\s/g,'')))return 'solo';
    const whole=classify(all,db);
    const valid=c=>c&&c.label!=='other'&&c.evidence>=.58;
    const hits=parts.map(s=>s===all?whole:classify(s,db)).filter(valid);
@@ -3320,6 +3334,7 @@ window.MF_AFFECT={"words":["about","action","afford","after","alive","all","almo
    spent:['累了，轻松看','Low effort','温暖 日常 喜剧 幽默 乡村 美食','heal laugh'],
    restless:['静静心','Settle in','安静 乡村 风景 日常 温暖 慢节奏','heal'],
    blue:['想被安慰','Comfort','温暖 友情 动物 日常 成长','heal'],
+   solo:['独处时光','Solo night','独处 都市 夜色 旅行 视觉 自我发现','escape inspire'],
    company:['想有人陪','Company','友情 日常 温暖 美食 家庭 对话','heal'],
    bored:['打发时间','Beat boredom','喜剧 冒险 奇幻 幽默 反转','laugh escape']
  };
@@ -3337,6 +3352,10 @@ window.MF_AFFECT={"words":["about","action","afford","after","alive","all","almo
    if(f.heavy||f.goals.includes('cry'))value-=light?8:24;
    if(['恐怖','惊悚','战争'].some(has))value-=light?8:24;
    if(!light&&(has('动作')||f.goals.includes('think')))value-=13;
+   if(kind==='solo'){
+     if(has('独处'))value+=8;
+     if(f.moods.includes('alone'))value+=8;
+   }
    if(kind==='sleep'){
      value+=f.mins<=35?19:f.mins<=65?10:f.mins<=90?5:-Math.min(22,(f.mins-90)*.55);
      if(has('安静'))value+=8;
@@ -9427,7 +9446,7 @@ var qrcode = function() {
    };
    function tick(dt){
      if(!running||!isMoving()||document.hidden||dialog.open||document.documentElement.matches('.guiding,.grading')||screenDrag||handoff||scrollY>root.clientHeight*.32||
-        !$('#mixPanel').hidden||root.querySelector('input:focus')||
+        !$('#mixPanel').hidden||root.querySelector('input:focus')||root.classList.contains('reeling')||document.getElementById('pocketMenu')?.open||
         (matchMedia('(hover:hover)').matches&&root.querySelector('.scenes:hover,#sceneList:hover,#wander:hover,#quick:hover')))return;
      played+=dt;
      const mark=Math.floor(played/period*1000);
@@ -10031,14 +10050,14 @@ var qrcode = function() {
    let index=0,atStart=0,listener,raf,observer,swipe,lastTarget,typing;
    const description=()=>[
     [t('今晚，从一句话开始','What fits tonight?'),
-     demo()?t('点胶片换场景。说说你想看的故事，或点「开始选片」试试 90 分钟内的喜剧。','Tap a frame to set the scene. Describe a story, or tap Find a film for a comedy in 90 minutes or less.'):
-      t('输入心情、片名或导演，点「开始选片」。你之前选的偏好也会保留。','Search by mood, title or director. Your current preferences still apply.'),
+     demo()?t('写下心情或片名，也可以打开「心情胶卷」选一幅画面。点箭头试试 90 分钟内的喜剧。','Type a mood or title, or choose a frame from Mood reel. Tap the arrow for a comedy in 90 minutes or less.'):
+      t('输入心情、片名或导演，点右侧箭头。你之前选的偏好也会保留。','Type a mood, title or director. Your filters stay in place.'),
      t('输入选片条件','Start a search')],
     [t('给今晚留多少时间？','How much time do you have?'),
      t('在这里限制片长、避开沉重剧情。「今晚三选」还能按散场时间挑片，点「对比」并排看。','Limit runtime or skip heavy stories. In Top three, set a finish time or tap Compare to see films side by side.'),
      t('打开选片偏好','Set preferences')],
     [t('在海报里逛一逛','Explore in 3D'),
-     t('轻点海报进入立体漫游。也可以长按这叠海报，左右滑动换片，松手看详情。','Tap the stack to explore in 3D. Or hold and slide across the posters, then release to see a film.'),
+     t('点「漫游片库」进入立体漫游。也可以长按入口，左右滑动换片，松手看详情。','Tap Explore to browse in 3D. Or hold and slide across the posters, then release to see a film.'),
      t('进入立体漫游','Explore in 3D')],
     [t('两张票，一起选','Two seats, one film'),
      t('发链接，各自在手机上投票，也可以共用一台。选好片后，点电影票上的「约个时间」分享场次。','Vote on two phones or take turns on one. After you agree, tap Set a time on your ticket to share a showtime.'),
@@ -10221,7 +10240,7 @@ var qrcode = function() {
     const control=index?target:hit($('#options'))?$('#options'):hit($('#request .primary'))?$('#request .primary'):query;
     const sample=demo();
     finish(false);
-    if(control===$('#request .primary')&&sample)query.value=sample;
+    if(control===$('#request .primary')&&sample){query.value=sample;query.dispatchEvent(new Event('input'))}
     if(control===query)query.focus();
     else{control.focus({preventScroll:true});control.click()}
    };
@@ -10858,7 +10877,7 @@ $$('[data-icon]').forEach(i=>i.innerHTML=svg(i.dataset.icon));
 const root=$('#projector'),sound=window.MFSound,dialog=$('#modal'),panel=$('#panel'),query=$('#query');
 const act=(a,label,cl='outline',more='')=>'<button class="'+cl+'" data-action="'+a+'" '+more+'>'+label+'</button>';
 const narrow=matchMedia('(max-width:670px)');
-function hint(){query.placeholder=narrow.matches?t('说说心情或情节…','Plot or mood…'):t('试试「两个陌生人夜游维也纳」','Try “two strangers in Vienna”')}
+function hint(){query.placeholder=(narrow.matches||matchMedia('(min-width:530px) and (max-width:960px) and (max-height:520px) and (orientation:landscape)').matches)?t('说说心情，或搜片名','Mood or film title'):t('试试「有点困，想看一部轻松的短片」','Try “Sleepy, something short”')}
 I.start(repaint);
 hint();narrow.addEventListener('change',hint);
 const load=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('mf2-'+name))??fallback}catch{return fallback}};
@@ -10976,6 +10995,7 @@ const saved=ids('saved'),watched=ids('watched');
 const {ordered,genres,programs,search:findFilms,select,forYou}=window.MF.discovery;
 const cover=(f,eager=false)=>'<img loading="'+(eager?'eager':'lazy')+'" decoding="async"  alt="'+html(I.title(f))+t('海报',' poster')+'" data-cover="'+f.id+'">';
 function updateSaved(){
+ markSavedRows();
  $('#savedNum').textContent=saved.size||'';
  for(const badge of $$('.match-image small')){
   const id=+badge.closest('[data-choice]').dataset.choice;
@@ -11248,7 +11268,7 @@ function repaint(){
  const pos=window.scrollY;
  changing=true;
  try{
-   masthead();updatePrefs();rebuildLibrary();archive(true);panorama.label();if(!matchesBar.hidden||!understood.hidden)suggestions();
+   masthead();renderRollText();updatePrefs();rebuildLibrary();archive(true);panorama.label();if(!matchesBar.hidden||!understood.hidden)suggestions();
    if(keep){currentPage();dialog.scrollTop=sc}
    if($('#coach').open)spotlight.refresh();
    if(!keep&&anchor<20)window.scrollTo({top:pos+$('#archive').getBoundingClientRect().top-anchor,behavior:'instant'});
@@ -11269,7 +11289,7 @@ function filters(){
 function optionsHTML(){
  return '<h3>有多久？</h3><div class="picks">'+['',60,90,100,120].map(v=>chip(draftLabel(v)||'不限','max',v,draft.max===v)).join('')+'</div><h3>希望看完之后…</h3><div class="picks">'+Object.entries({'':'随心',...goals}).map(([k,v])=>chip(v,'goal',k,draft.goal===k)).join('')+'</div><h3>其他偏好</h3><div class="picks">'+Object.entries(exclusions).map(([k,v])=>chip(v,'avoid',k,draft[k])).join('')+'</div>'
 }
-$('#options').onclick=()=>{draft={...prefs};go(filters)};
+$('#options').onclick=()=>{closeReel();draft={...prefs};go(filters)};
 const examples={tired:'今天有点累，想安静一会儿',laugh:'想笑一笑',escape:'想去远方',alone:'今晚想一个人看电影'};
 $$('[data-mood]').forEach(b=>b.onclick=()=>{query.value=t(examples[b.dataset.mood],{tired:'I feel tired and want to unwind',laugh:'Make me laugh',escape:'Take me somewhere far away',alone:'Watching alone tonight'}[b.dataset.mood]);request()});
 $('#request').onsubmit=e=>{e.preventDefault();request()};
@@ -11314,7 +11334,7 @@ function moodReason(q,f){
  if(!traits)return '';
  const lead={
   sleep:['睡前慢下来','For a quieter night'],wake:['想提提神','To pick up the pace'],
-  spent:['给脑子放个假','For a low-effort evening'],restless:['给自己留一点安静','To help you unwind'],
+  solo:['适合独处时看','For a solo night'],spent:['给脑子放个假','For a low-effort evening'],restless:['给自己留一点安静','To help you unwind'],
   blue:['想让心情轻一点','A little comfort'],company:['给今晚找个伴','For some company'],bored:['想找点乐子','A little fun']
  };
  return t(...lead[kind])+' · '+traits
@@ -11377,13 +11397,14 @@ function suggestions(){
  clearTimeout(searchDelay);
  const text=query.value.trim();
  if(!text||dialog.open){dismissMatches();return}
+ closeReel();
  const q=finderQuery(text);
  const semantic=brain.score(q);
  const form=brain.typo(text,q);
  const specified=semantic||q.ratingOnly||q.castOnly||q.unsupported||q.title!=null||q.seed!=null||q.director||q.noDialogue||q.denied.size||q.desired.size||Object.keys(q.parsed).length;
  const list=specified?findMatches({text,query:q}):text.length>=2&&!q.unknown?findFilms(ordered,text).filter(f=>!prefs.hideWatched||!watched.has(f.id)).filter(f=>(!prefs.max||f.mins<=Number(prefs.max))&&(!prefs.noHeavy||!f.heavy)&&(!prefs.noRomance||!f.romance)&&(!prefs.goal||f.goals.includes(prefs.goal))):[];
  const found=list.slice(0,3);
- explainSearch(q,found);
+ explainSearch(q,found);addFrameChange();
  const change=moodSwitch(q,text,()=>{
    suggestions();
    understood.querySelector('.moodSwitch')?.focus({preventScroll:true})
@@ -11399,13 +11420,13 @@ function suggestions(){
   compare.onclick=()=>{if(query.value.trim()===text)openThree(list,{query:q,text});else suggestions()};
   understood.append(compare);understood.hidden=false;
  }
- matchesBar.hidden=!found.length;$('#quick').hidden=!!found.length||!understood.hidden;
+ matchesBar.scrollLeft=0;matchesBar.hidden=!found.length;$('#quick').hidden=!!found.length||!understood.hidden;
  matchesBar.setAttribute('aria-label',t('片库匹配','Library matches'));
- matchesBar.innerHTML=found.map(f=>'<button type="button" data-id="'+f.id+'">'+cover(f,true)+'<span><b>'+html(I.title(f))+'</b><small>'+f.year+' · '+I.mins(f.mins)+'</small></span></button>').join('');
- matchesBar.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{
+ matchesBar.innerHTML=found.map(f=>'<button type="button" data-id="'+f.id+'">'+cover(f,true)+'<span><b>'+html(I.title(f))+'</b><small><span class="reelYear">'+f.year+' · </span>'+I.mins(f.mins)+'</small></span></button>').join('');
+ markSavedRows();matchesBar.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{
   if(query.value.trim()!==text){suggestions();return}
-  dismissMatches();sound.cue('cut');
-  if(!specified){query.value=I.title(found[i]);request();return}
+  rememberRows(btn);dismissMatches();sound.cue('cut');
+  if(!specified){query.value=I.title(found[i]);syncDraft();request();return}
   goResults(list,'“'+text+'”',false,{text,query:q},i)
  });
 }
@@ -11424,7 +11445,7 @@ query.addEventListener('keydown',e=>{
 });
 matchesBar.onkeydown=e=>{if(e.key==='Escape'){dismissMatches();query.focus()}};
 function request(){
- dismissMatches();
+ rememberRows();closeReel();dismissMatches();
  const text=query.value.trim(),q=finderQuery(text);let matches=findMatches({text,query:q});
  const form=brain.typo(text,q);
  if(form){
@@ -11439,7 +11460,7 @@ function request(){
  sound.cue('cut');submitPicks(text,q,matches);
 }
 function tonight(){
- const text=query.value.trim(),q=finderQuery(text);
+ closeReel();const text=query.value.trim(),q=finderQuery(text);
  if(text&&brain.typo(text,q)){request();return}
  let list=findMatches({query:q,text,full:true});
  if(!text){
@@ -11777,7 +11798,7 @@ function goResults(matches,context,fromLibrary=false,origin=null,initial=0,repla
     else n=candidates.indexOf(active);
     matches=candidates;
    }
-   n=(n+direction+matches.length)%matches.length;sound.cue('cut');render();projection.advance(direction)
+   n=(n+direction+matches.length)%matches.length;sound.cue('cut');render();if(!advanceTake(direction))projection.advance(direction)
   };
   const swap=$('#swap');
   if(swap){swap.onclick=()=>step(1);$('#previous').onclick=()=>step(-1)}
@@ -11848,6 +11869,7 @@ function showFilm(f,context='',n=0,count=0,fromLibrary=false,origin=null){
    box.className='moodRead';line.replaceWith(box);box.append(line,other)
   }
  }
+ if(!pair)installTake(result,f,n,count);
  if($('#discuss'))$('#discuss').onclick=()=>screening.discuss(f,origin?.text,search?.meaning)
 }
 function updateFinishTimes(){
@@ -12090,7 +12112,7 @@ document.addEventListener('click',e=>{
    if(a!=='reset')$$('.fields button').find(x=>x.dataset.action===a&&x.dataset.value===v)?.focus({preventScroll:true});break
   }
   case 'apply':prefs={...draft};updatePrefs();dialog.close();suggestions();break;
-  case 'relax':prefs={...blank};query.value='';updatePrefs();dialog.close();query.focus();break;
+  case 'relax':prefs={...blank};query.value='';syncDraft();updatePrefs();dialog.close();query.focus();break;
   case 'edit':dialog.close();query.focus();query.select();break;
   case 'genre':genre=genre===v?'':v;archive();break;
   case 'program':program=program===v?'':v;archive();sound.cue('cut');break;
@@ -12269,7 +12291,7 @@ const spotlight=window.MF.installGuide({$,t,icon,query,hint,store,guidedPick,mov
  },
  chooseScene:n=>setScene(n,false),
  demo:()=>(query.value.trim()||Object.values(prefs).some(Boolean))?'':t('90 分钟内的喜剧','90 min comedy'),
- clear:()=>{dismissMatches();setMixer(false)}});
+ clear:()=>{closeReel();dismissMatches();setMixer(false)}});
 $('#guide').onclick=spotlight.start;
 // #welcome replays the whole sequence. Deep links never start an automatic tour.
 let stopOpening=null;
@@ -12385,6 +12407,789 @@ window.addEventListener('hashchange',sceneLink);
 narrow.addEventListener('change',()=>{if($('#coach').open)spotlight.refresh()});
 const firstLook=!location.hash&&!scrollY&&document.documentElement.classList.contains('first-look')&&!load('spotlight31',false);
 window.clearFirstLook?.();
+/* A visual picker for the existing search. Only an explicit choice changes the draft. */
+const reelToggle=$('#unroll'), reelBox=$('#moodTrack'), rollStrip=$('#rollStrip');
+const reelQuick=$('#quick'), rollNav=$('.rollNav'), rollForm=$('#request');
+const reelClear=$('#wipe'), filmPrev=$('#rollPrev'),filmNext=$('#rollNext');
+const reelMobile=matchMedia('(max-width:670px), (min-width:530px) and (max-width:960px) and (max-height:520px) and (orientation:landscape)'), reelQuiet=matchMedia('(prefers-reduced-motion: reduce)');
+const rollMotion=()=>!reelQuiet.matches&&!document.body.classList.contains('still');
+const reelFrames=[
+ ['alone','一个人看','Solo','今晚想一个人看电影','Watching alone tonight'],
+ ['tired','有点累','Worn out','今天有点累，想看点轻松的','I feel tired and want to unwind'],
+ ['laugh','想笑一笑','Laugh','想笑一笑','Make me laugh'],
+ ['escape','去远方','Escape','想去远方','Take me somewhere far away'],
+ ['heal','想被治愈','Comfort','想看一部温暖治愈的电影','A warm and comforting film']
+];
+let lastFrame=null,reelOffset=1,insertedMood='';
+function keepsMood(value){
+ return lastFrame!==null&&insertedMood&&value.includes(insertedMood);
+}
+
+const reelCells=reelFrames.map(([id,cn,en,zhPrompt,enPrompt],index)=>{
+ const btn=document.createElement('button');
+ btn.type='button';btn.className='reelCell';btn.dataset.feel=id;
+ btn.style.setProperty('--order',index);
+ btn.innerHTML='<i aria-hidden="true"></i><span></span>';
+ btn.addEventListener('click',()=>selectFrame(index));
+ rollStrip.append(btn);
+ return btn
+});
+function addFrameChange(){
+ if(!keepsMood(query.value))return;
+ const change=document.createElement('button');
+ change.id='revisitReel';change.type='button';
+ change.innerHTML=icon('frames')+t('换心情','Change mood');
+ change.setAttribute('aria-controls','moodTrack');
+ change.onclick=()=>{
+   openReel();reelToggle.focus({preventScroll:true});
+ };
+ const lead=understood.querySelector('b');
+ if(lead)lead.replaceWith(change);
+ else {understood.prepend(change);understood.hidden=false}
+}
+function renderRollText(){
+ const sceneControl=$('.scene-meta');
+ sceneControl.title=t('换背景与调色','Change scene and color');
+ sceneControl.setAttribute('role','button');sceneControl.tabIndex=0;
+ sceneControl.setAttribute('aria-haspopup','dialog');
+ sceneControl.onclick=()=>$('#lookButton').click();
+ sceneControl.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();sceneControl.click()}
+ };
+ reelToggle.querySelector('span').textContent=t('心情胶卷','Mood reel');
+ reelToggle.title=t('用画面选心情','Pick a mood from a frame');
+ rollStrip.setAttribute('aria-label',t('选择观影心情','Pick a mood'));
+ reelClear.title=t('清空搜索','Clear search');
+ reelClear.setAttribute('aria-label',reelClear.title);
+ filmPrev.setAttribute('aria-label',t('上一格','Previous frame'));
+ filmNext.setAttribute('aria-label',t('下一格','Next frame'));
+ reelCells.forEach((b,i)=>{
+   const [,cn,en,desc,example]=reelFrames[i];
+   b.lastChild.textContent=t(cn,en);b.title=t(desc,example)
+ });
+ looks.label();
+ syncDraft()
+}
+function syncDraft(){
+ reelClear.hidden=!query.value;
+ if(!keepsMood(query.value)){lastFrame=null;insertedMood=''}
+ for(let j=0;j<reelCells.length;j++)reelCells[j].classList.toggle('chosenFrame',j===lastFrame);
+}
+function snapRoll(index,smooth=false){
+ reelOffset=Math.max(0,Math.min(2,index));
+ if(reelBox.hidden)return;
+ const gap=reelCells[1].offsetLeft-reelCells[0].offsetLeft;
+ rollStrip.scrollTo({left:reelMobile.matches?gap*reelOffset:0,behavior:smooth&&rollMotion()?'smooth':'instant'});
+ updateRollArrows()
+}
+function updateRollArrows(){
+ const max=rollStrip.scrollWidth-rollStrip.clientWidth;
+ const percent=max>0?gateClamp(rollStrip.scrollLeft/max):0;
+ gateMeter.style.transform='translateX('+(200*percent)+'%)';
+ reelBox.style.setProperty('--feed',-rollStrip.scrollLeft+'px');
+ filmPrev.disabled=rollStrip.scrollLeft<2;
+ filmNext.disabled=rollStrip.scrollLeft>=max-2
+}
+/* One playhead runs the travel of the strip, title and perforations. No layout
+   reads during playback. Reversing or dragging starts at the current frame. */
+const gateTitle=$('.intro h1'),gateLead=$('.intro .scene-heading'),gateLine=$('#request .searchline');
+const gateTargets=[gateLead,gateTitle,gateLine,reelQuick,$('#activePrefs')];
+const gateFlare=$('.gateLight'),gateMeter=$('.rollMeter i'),gateTonight=$('#tonight');
+const gate={pos:0,wants:false,raf:0,layout:null,drag:null,transfers:[],ghost:null};
+const gateClamp=x=>Math.min(1,Math.max(0,x));
+const gateSample=()=>gateTargets.map(el=>{
+ const {top,height}=el.getBoundingClientRect();return {top:top+scrollY,height}
+});
+function gatePositions(before){
+ const after=gateSample();
+ return gateTargets.map((el,i)=>{
+  const a=before[i],b=after[i];
+  if(!a.height||!b.height)return null;
+  return {el,dy:a.top-b.top,ds:el===gateTitle?a.height/b.height-1:0}
+ }).filter(Boolean)
+}
+function gateStage(item,amount){
+ return 'translate3d(0,'+(item.dy*amount).toFixed(2)+'px,0)'+(item.ds?' scale('+(1+item.ds*amount).toFixed(4)+')':'')
+}
+function gateClear(){
+ for(const el of gateTargets)el.style.removeProperty('transform');
+ for(const el of reelCells){el.style.removeProperty('transform');el.style.removeProperty('opacity')}
+ for(const prop of ['clip-path','opacity','transform','--travel'])reelBox.style.removeProperty(prop);
+ gateFlare.removeAttribute('style');
+ rollNav.style.removeProperty('opacity');
+ gateTonight.style.removeProperty('opacity');
+ gate.layout=null
+}
+function gateDraw(pos){
+ const {mobile,items,offset}=gate.layout;
+ gate.pos=pos;
+ const u=1-pos;
+ for(const item of items)item.el.style.transform=gateStage(item,u);
+ if(mobile){
+  // The top edge follows the search rule. Reveal the photos before their
+  // captions, as one strip. The touch position and the reveal share a scale.
+  const fade=v=>{v=gateClamp(v);return v*v*(3-2*v)};
+  reelBox.style.clipPath='inset(0 0 '+(100*u)+'% 0)';
+  reelBox.style.transform='translate3d(0,'+(u*100)+'%,0)';
+  reelBox.style.opacity=fade((pos-.025)*1.78);
+  rollNav.style.opacity=fade((pos-.46)*2.45);
+  gateTonight.style.opacity=1-fade(pos*2.47);
+  return
+ }
+ const extent=gateClamp(pos*1.12);
+ // Open a vertical gate above the phone control, unspool horizontally on large displays.
+ reelBox.style.clipPath=mobile?'inset('+(100*(1-extent))+'% 0 0 0)':'inset(0 '+(100*(1-extent))+'% 0 0)';
+ reelBox.style.opacity=gateClamp(pos*3.7);
+ reelBox.style.transform='translate3d(0,'+(mobile?8:-5)*u+'px,0)';
+ reelBox.style.setProperty('--travel',(-30*u)+'px');
+ for(let i=0;i<reelCells.length;i++){
+   const slot=mobile?Math.min(2,Math.max(i-offset,0)):i;
+   const v=gateClamp((pos-slot*(mobile ? .094 : .09))/(mobile ? .75 : .62)),w=(1-v)**2;
+   const frame=reelCells[i];
+   frame.style.opacity=gateClamp(v*1.82);
+   frame.style.transform='translate3d('+(mobile?0:-22*w)+'px,'+(mobile?7*w:0)+'px,0)';
+ }
+ gateFlare.style.transform='translate3d('+(pos*406-97)+'%,0,0)';
+ gateFlare.style.opacity=Math.min(1,Math.sin(pos*Math.PI)*1.4)*.89;
+ rollNav.style.opacity=gateClamp((pos-.37)*2.2);
+ if(mobile)gateTonight.style.opacity=gateClamp(1-pos*2.6)
+}
+function applyGateState(isOpen){
+ reelToggle.setAttribute('aria-expanded',String(isOpen));
+ reelBox.inert=!isOpen;
+ rollNav.inert=!isOpen;
+ gate.wants=isOpen
+}
+function gateStop(){
+ cancelAnimationFrame(gate.raf);gate.raf=0
+}
+function gateFinish(open){
+ gateStop();gateClear();gate.velocity=0;gate.pos=open?1:0;applyGateState(open);
+ if(!open){
+  gateTonight.inert=false;
+  root.classList.remove('reeling');reelBox.hidden=true;rollNav.hidden=true;hint();
+ }else updateRollArrows()
+}
+// Critical damping, sampled by timestamp. Carry velocity into a reversal
+// and let a drag finish at the speed of the releasing finger.
+function glideReel(from,to){
+ const w=to?15.6:18.5,x=from-to,t0=performance.now();
+ const velocity=Math.max(-7,Math.min(7,gate.velocity||0)),k=velocity+w*x;
+ function frame(now){
+  const seconds=Math.max(0,(now-t0)/1000),fall=Math.exp(-w*seconds);
+  const position=to+(x+k*seconds)*fall;
+  gate.velocity=(velocity-w*k*seconds)*fall;
+  if(!rollMotion()||seconds>.68||Math.abs(position-to)<.0017&&Math.abs(gate.velocity)<.06){
+   gateFinish(!!to);return
+  }
+  gateDraw(gateClamp(position));gate.raf=requestAnimationFrame(frame)
+ }
+ gate.raf=requestAnimationFrame(frame)
+}
+function gateRun(open,speed){
+ gateStop();applyGateState(open);
+ const from=gate.pos,to=Number(open),dist=Math.abs(from-to);
+ if(!rollMotion()||dist<.002||!gate.layout){gateFinish(open);return}
+ if(reelMobile.matches&&!speed){glideReel(from,to);return}
+ const start=performance.now(),duration=(speed||(open?510:385))*Math.sqrt(dist);
+ function tick(now){
+   const f=gateClamp((now-start)/duration);
+   if(f>=1||!rollMotion()){gateFinish(open);return}
+   const eased=open?1-(1-f)**2.55:1-(1-f)**1.85;
+   gateDraw(from+(to-from)*eased);
+   gate.raf=requestAnimationFrame(tick)
+ }
+ gate.raf=requestAnimationFrame(tick)
+}
+function endTransfer(){
+ for(const a of gate.transfers)a.cancel();
+ gate.transfers=[];gate.ghost?.remove();gate.ghost=null;
+ rollForm.classList.remove('transferring')
+}
+function prepGate(){
+ gateStop();
+ if(gate.layout)return;
+ const closed=reelBox.hidden;
+ const before=closed?gateSample():null;
+ endTransfer();
+ if(closed){dismissMatches();gate.rest=gateSample()}
+ let origin=before;
+ if(!closed){
+   // Keep the strip mounted while a finger owns pointer capture.
+   origin=gate.rest||gateSample()
+ }
+ root.classList.add('reeling');reelBox.hidden=false;rollNav.hidden=!reelMobile.matches;
+ gateTonight.inert=reelMobile.matches;
+ if(closed)snapRoll(lastFrame!==null?lastFrame-1:reelOffset);
+ gate.layout={mobile:reelMobile.matches,items:gatePositions(origin),offset:reelOffset};
+ gateDraw(gate.pos)
+}
+function openReel(){
+ if(gate.wants||dialog.open||$('#coach').open||document.documentElement.matches('.grading,.guiding'))return;
+ prepGate();gateRun(true)
+}
+function closeReel(){
+ if(reelBox.hidden)return;
+ gate.drag=null;gateFinish(false)
+}
+// Match the artwork and field to their final positions without a second layout jump.
+function relayMotion(before,ghost,selected){
+ if(!rollMotion())return;
+ const move=(el,frames,ms,delay=0)=>{
+   if(!el?.getClientRects().length)return;
+   const a=el.animate(frames,{duration:ms,delay,easing:'cubic-bezier(.19,.75,.26,1)',fill:'backwards'});
+   gate.transfers.push(a);return a
+ };
+ for(const item of gatePositions(before)){
+   if(Math.abs(item.dy)+Math.abs(item.ds)<.001)continue;
+   move(item.el,[{transform:gateStage(item,1)},{transform:'none'}],365)
+ }
+ if(ghost){
+   const {copy,box}=ghost,parent=rollForm.getBoundingClientRect();
+   gate.ghost=copy;
+   Object.assign(copy.style,{width:box.width+'px',height:box.height+'px',top:(box.top-parent.top)+'px',left:(box.left-parent.left)+'px'});
+   rollForm.append(copy);
+   const anchor=selected==null?'0%':(100*gateClamp(((selected+.5)*(box.width+ghost.slot)/ghost.count-ghost.shift)/box.width))+'%';
+   copy.style.transformOrigin=anchor+' 34%';
+   const a=move(copy,[{opacity:1,transform:'scale(1)'},{opacity:0,transform:'translateY(-4px) scale(.985)'}],200);
+   if(a)a.onfinish=()=>copy.remove();else copy.remove();
+ }
+ rollForm.classList.add('transferring');
+ const a=move(understood,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],285,80);
+ if(a)a.onfinish=()=>rollForm.classList.remove('transferring')
+}
+function gatePrint(selected){
+ if(reelBox.hidden||!rollMotion()||gate.pos<.88)return;
+ const box=reelBox.getBoundingClientRect(),copy=document.createElement('div'),strip=document.createElement('div');
+ copy.className='reelAfter';copy.inert=true;copy.setAttribute('aria-hidden','true');
+ const style=getComputedStyle(reelBox),shift=rollStrip.scrollLeft;
+ for(const k of ['--slot','--feed','--frames'])copy.style.setProperty(k,style.getPropertyValue(k));
+ copy.style.setProperty('--reelHeight',reelCells[0].firstChild.offsetHeight+'px');
+ strip.className='fakeStrip';strip.style.transform='translateX('+(-shift)+'px)';
+ reelCells.forEach((b,i)=>{const n=b.cloneNode(true);n.removeAttribute('data-feel');n.dataset.still=b.dataset.feel;n.classList.toggle('chosenFrame',i===selected);strip.append(n)});
+ copy.append(strip);
+ return {copy,box,shift,slot:parseFloat(style.getPropertyValue('--slot')),count:Number(style.getPropertyValue('--frames'))}
+}
+function cutToMatches(index){
+ const before=gateSample();endTransfer();
+ const ghost=gatePrint(index);
+ closeReel();syncDraft();suggestions();
+ relayMotion(before,ghost,index)
+}
+function selectFrame(i){
+ const [,,,example,enExample]=reelFrames[i],seen=query.value.trim();
+ const keyboard=reelBox.contains(document.activeElement)&&document.activeElement.matches(':focus-visible');
+ const prompt=t(example,enExample);
+ // Replace only our previous frame. Keep any time limits and exclusions the viewer typed.
+ const value=keepsMood(seen)?seen.replace(insertedMood,prompt):
+   !seen||seen===prompt?prompt:seen+t('，',', ')+prompt;
+ if(value.length>query.maxLength){
+   notice(t('请先缩短搜索内容，再加心情。','Shorten your search to add a mood.'));return
+ }
+ query.value=value;insertedMood=prompt;
+ lastFrame=i;intentChoice=null;
+ query.blur();cutToMatches(i);
+ if(keyboard) (matchesBar.querySelector('button')||$('#request .primary')).focus({preventScroll:true})
+}
+reelQuick.querySelectorAll('button[data-mood]').forEach(b=>{
+ b.onclick=()=>selectFrame(reelFrames.findIndex(row=>row[0]===b.dataset.mood))
+});
+function stepRoll(n){
+ const gap=reelCells[1].offsetLeft-reelCells[0].offsetLeft;
+ snapRoll(Math.round(rollStrip.scrollLeft/gap)+n,true)
+}
+filmPrev.onclick=()=>stepRoll(-1);filmNext.onclick=()=>stepRoll(1);
+rollStrip.addEventListener('scroll',()=>{
+ updateRollArrows();
+ if(reelMobile.matches&&!reelBox.hidden)reelOffset=Math.round(rollStrip.scrollLeft/(reelCells[1].offsetLeft-reelCells[0].offsetLeft))
+},{passive:true});
+rollStrip.addEventListener('keydown',e=>{
+ const cur=reelCells.indexOf(document.activeElement);
+ if(cur<0)return;
+ const to={ArrowRight:Math.min(cur+1,4),ArrowLeft:Math.max(cur-1,0),Home:0,End:4}[e.key];
+ if(!Number.isInteger(to))return;
+ e.preventDefault();reelCells[to].focus({preventScroll:true});
+ if(reelMobile.matches)snapRoll(to-1,true)
+});
+function foldOnType(){
+ if(root.classList.contains('writing')){closeReel();return}
+ prepGate();gateRun(false,155)
+}
+function foldReel(){
+ if(reelBox.hidden)return;
+ if(query.value.trim()&&!dialog.open){cutToMatches(lastFrame);return}
+ prepGate();gateRun(false)
+}
+reelToggle.onclick=()=>{
+ if(gate.wants)foldReel();
+ else {query.blur();openReel()}
+};
+reelClear.onclick=()=>{
+ query.value='';intentChoice=null;lastFrame=null;syncDraft();
+ if(reelMobile.matches)reelToggle.focus({preventScroll:true});else query.focus({preventScroll:true});
+ openReel()
+};
+query.addEventListener('focus',()=>{if(!query.value.trim())openReel()});
+query.addEventListener('click',()=>{
+ if(!query.value.trim())openReel();
+ else if(matchesBar.hidden&&understood.hidden)suggestions()
+});
+query.addEventListener('input',ev=>{
+ syncDraft();
+ if(query.value.trim()||ev.isComposing){
+   if(gate.wants)foldOnType()
+ }else openReel()
+});
+rollForm.addEventListener('keydown',e=>{
+ if(e.isComposing)return;
+ if(e.key==='Escape'&&gate.wants){
+  e.preventDefault();foldReel();
+  if(e.target!==query)($('#revisitReel')||reelToggle).focus({preventScroll:true})
+ }else if(e.key==='ArrowDown'&&[query,reelToggle].includes(e.target)&&!reelBox.hidden){
+  e.preventDefault();reelCells[reelMobile.matches?reelOffset:0].focus({preventScroll:true})
+ }
+});
+// Wait for click so the target cannot move away between press and release.
+document.addEventListener('click',e=>{
+ if(gate.wants&&!e.composedPath().includes(rollForm)&&!e.target.closest('#coach,#pocketMenu,#pocketButton,#sceneStack,#sound')){
+   if(dialog.open||e.target.closest('button,a,dialog'))closeReel();else foldReel()
+ }
+});
+document.addEventListener('focusin',e=>{
+ if(!rollForm.contains(e.target)&&!e.target.closest('#pocketMenu,#pocketButton,#sceneStack,#sound')&&e.target.matches(':focus-visible'))closeReel()
+});
+dialog.addEventListener('close',syncDraft);
+$('#darkroom').addEventListener('close',renderRollText);
+reelMobile.addEventListener('change',()=>{
+ renderRollText();gateTonight.inert=!reelBox.hidden&&reelMobile.matches;rollNav.hidden=reelBox.hidden||!reelMobile.matches;snapRoll(reelOffset)
+});
+new ResizeObserver(()=>{if(!reelBox.hidden)snapRoll(reelOffset)}).observe(rollStrip);
+// The placeholder lets a viewer preview a sentence before committing a frame.
+reelCells.forEach((btn,i)=>{
+ function sample(){
+   if(!query.value&&!reelBox.hidden)query.placeholder=t(...reelFrames[i].slice(3))
+ }
+ btn.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')sample()});
+ btn.addEventListener('focus',sample);
+ btn.addEventListener('blur',hint);
+ btn.addEventListener('pointerleave',hint);
+});
+// A horizontal finger motion is always native scroll-snap. A downward motion
+// only pulls the reel closed. It must never be treated as a movie or scene tap.
+function reelTouchStart(e){
+ if(e.pointerType!=='touch'||!e.isPrimary||!reelMobile.matches)return;
+ const handle=e.currentTarget===reelToggle;
+ if(!handle&&!gate.wants)return;
+ ignoreGateClickUntil=0;
+ gate.drag={id:e.pointerId,handle,el:e.currentTarget,x:e.clientX,y:e.clientY,startedOpen:gate.wants,tracking:false}
+}
+let ignoreGateClickUntil=0;
+function reelTouchMove(e){
+ const d=gate.drag;if(!d||d.id!==e.pointerId)return;
+ const dx=e.clientX-d.x,dy=d.y-e.clientY;
+ if(!d.tracking){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+  if(Math.abs(dx)>Math.abs(dy)*.84||(!d.handle&&dy>0)){gate.drag=null;return}
+  if(!d.startedOpen&&dy<0){gate.drag=null;return}
+  d.tracking=true;d.start=gate.pos;
+  d.el.setPointerCapture?.(e.pointerId);if(rollMotion())prepGate();
+  d.length=Math.max(85,reelBox.offsetHeight||110);d.lastY=d.y;d.lastTime=e.timeStamp-16
+ }
+ const dt=Math.max(1,e.timeStamp-d.lastTime);
+ d.speed=(d.speed||0)*.36+.64*(d.lastY-e.clientY)/dt;
+ d.lastY=e.clientY;d.lastTime=e.timeStamp;
+ d.pos=gateClamp(d.start+dy/d.length);
+ if(rollMotion())gateDraw(d.pos)
+}
+function reelTouchEnd(e){
+ const d=gate.drag;if(!d||e.pointerId!==d.id)return;
+ gate.drag=null;if(!d.tracking)return;
+ ignoreGateClickUntil=performance.now()+340;
+ const speed=(e.timeStamp-d.lastTime<80)?d.speed:0;
+ gate.velocity=e.type==='pointercancel'?0:speed*1000/d.length;
+ const open=e.type==='pointercancel'?d.startedOpen:d.pos+speed*.17>(d.startedOpen ? .65 : .35);
+ if(!rollMotion()){if(open)openReel();else foldReel();return}
+ if(!open&&query.value.trim())cutToMatches(lastFrame);
+ else gateRun(open)
+}
+for(const part of [rollStrip,reelToggle]){
+ part.addEventListener('pointerdown',reelTouchStart,{passive:true});
+ part.addEventListener('click',e=>{
+  if(e.detail&&performance.now()<ignoreGateClickUntil){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
+}
+window.addEventListener('pointermove',reelTouchMove,{passive:true});
+window.addEventListener('pointerup',reelTouchEnd);
+window.addEventListener('pointercancel',reelTouchEnd);
+function settleGate(event){
+ if(gate.layout){gate.drag=null;gateFinish(gate.wants)}
+ if(event.type==='resize'&&!reelBox.hidden){
+  // The rest points from portrait mode don't apply in landscape.
+  const x=reelOffset;
+  root.classList.remove('reeling');reelBox.hidden=true;rollNav.hidden=true;
+  gate.rest=gateSample();
+  root.classList.add('reeling');reelBox.hidden=false;rollNav.hidden=!reelMobile.matches;
+  snapRoll(x)
+ }
+ endTransfer()
+}
+reelQuiet.addEventListener('change',settleGate);
+window.addEventListener('resize',settleGate);
+window.addEventListener('blur',settleGate);
+
+function adaptKeyboard(){
+ const vv=window.visualViewport;
+ const editing=reelMobile.matches&&document.activeElement===query&&vv&&vv.scale<=1.01&&innerHeight-vv.height>112;
+ if(root.classList.contains('writing')!==!!editing)settleGate({type:'keyboard'});
+ root.classList.toggle('writing',!!editing);
+ if(editing){
+  const rect=query.getBoundingClientRect();
+  if(rect.top<vv.offsetTop||rect.bottom>vv.offsetTop+vv.height-145)
+    window.scrollBy({top:rect.top-vv.offsetTop-55,behavior:'instant'})
+ }
+}
+window.visualViewport?.addEventListener('resize',adaptKeyboard);
+// Let the current tap finish before moving the query and its results.
+query.addEventListener('blur',()=>setTimeout(adaptKeyboard,300));
+renderRollText();
+
+/* The bottom bar keeps the original controls and their event handlers. */
+(()=>{
+ const tonightArt=$('#tonight [data-icon]');
+ const classicTonight=tonightArt.innerHTML;
+ const quietTonight='<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M8 4.5h8.8v13H8zM5 5l-2 1.5 1.2 10M19 6l1.3 1.5L19 16"/></svg>';
+ const button=$('#pocketButton'),sheet=$('#pocketMenu'),close=$('#pocketClose');
+ const dock=$('#projector .topline nav'),wander=$('#wander'),mark=document.createComment('original poster button');
+ const browse=$('#projector .browse a'),slides=$$('#projector .screen .shot');
+ const stack=document.createElement('button');
+ stack.type='button';stack.id='sceneStack';stack.setAttribute('aria-controls',sheet.id);stack.setAttribute('aria-haspopup','dialog');
+ stack.dataset.literal='';
+ wander.before(mark);
+ const sceneButtons=slides.map((pic,i)=>{
+   const el=document.createElement('button'),img=new Image(),small=new Image();
+   img.alt='';img.draggable=false;img.src=pic.src;small.alt='';small.draggable=false;small.src=pic.src;
+   el.append(img,document.createElement('span'));
+   $('.pocketGallery').append(el);stack.append(small);
+   el.onclick=()=>{setScene(i);refreshPocket()};
+   return el
+ });
+ function placeDock(){
+   hint();
+   tonightArt.innerHTML=reelMobile.matches?quietTonight:classicTonight;
+   if(reelMobile.matches){
+    dock.prepend(wander);dock.append(stack)
+   }else{
+    if(sheet.open)dismissPocket(true);
+    mark.after(wander);stack.remove()
+   }
+ }
+ let page='pick',owner,closing,slideIn,sectionMotion,pan;
+ const jumpSvg={
+   archive:'<path d="M3 4v16M7 4v16M11 4v16M15 4l5 16"/>',
+   guide:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4.5M12 17h.01"/>',
+   lookButton:'<circle cx="12" cy="8" r="5"/><circle cx="8" cy="15" r="5"/><circle cx="16" cy="15" r="5"/>',
+   motion:'<path d="m4 12 3-1 2-6 4 14 3-12 2 5h3"/>',
+   wave:'<path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-8v6"/>',
+   cycle:'<path d="M3 12a9 9 0 1 0 3-6M3 4v5h5"/><path d="M12 7v5l3 2"/>'
+ };
+ const draw=k=>jumpSvg[k]?'<svg aria-hidden="true" viewBox="0 0 24 24">'+jumpSvg[k]+'</svg>':icon(k);
+ const row=(b,k,txt,extra='',end='')=>{
+   b.innerHTML=draw(k)+'<span>'+html(txt)+'</span>'+(extra?'<small>'+html(extra)+'</small>':'')+(end||icon('next'))
+ };
+ const toggle=(b,k,txt,on)=>{
+   row(b,k,txt,'','<i class="pocketSwitch" aria-hidden="true"></i>');
+   b.setAttribute('aria-pressed',String(on))
+ };
+ function syncScene(){
+   const [,cn,en]=scenes[scene];
+   stack.setAttribute('aria-label',t('切换背景，当前为'+cn,'Change backdrop, currently '+en));
+   stack.title=stack.getAttribute('aria-label');
+   [...stack.children].forEach((img,i)=>img.dataset.layer=(i-scene+3)%3);
+   sceneButtons.forEach((b,i)=>{
+     b.setAttribute('aria-pressed',String(i===scene));
+     b.lastChild.textContent=t(scenes[i][1],W(scenes[i][1]))
+   });
+   for(const btn of sheet.querySelectorAll('[data-jump=sceneList]'))row(btn,'frames',$('#sceneLabel').textContent,t('8 部','8 films'));
+   const cycle=sheet.querySelector('[data-jump=cycle]');
+   cycle.hidden=!moving;toggle(cycle,'cycle',t('自动切换背景','Change scenes automatically'),$('#cycle').getAttribute('aria-pressed')==='true')
+ }
+ function syncScore(){
+   const play=$('#pocketPlay');
+   row(play,'wave',$('#trackTitle').textContent,t(muted?'播放':'静音',muted?'Play':'Mute'),icon(muted?'play':'pause'));
+   play.setAttribute('aria-pressed',String(!muted));
+   for(const id of ['Music','Ambience']){
+     const slider=$('#pocket'+id);
+     slider.value=sound.levels[id.toLowerCase()];
+     slider.previousElementSibling.textContent=$('#label'+id).textContent;
+     slider.nextElementSibling.textContent=slider.value;
+     slider.style.setProperty('--level',slider.value+'%')
+   }
+ }
+ function refreshPocket(){
+   button.setAttribute('aria-label',t('更多选片与设置','More ways to browse and settings'));
+   $('#pocketTitle').textContent=t('幕间菜单','Moodframe menu');close.setAttribute('aria-label',t('关闭菜单','Close menu'));
+   $('.pocketTabs').setAttribute('aria-label',t('菜单栏目','Views'));
+   $('.pocketGallery').setAttribute('aria-label',t('选择背景','Backdrop'));
+   $('.pocketLang span').textContent=t('语言','Language');
+   $('.pocketLang [data-lang=auto]').textContent=t('自动','Auto');
+   const labels={pick:t('选片','Discover'),scenes:t('画面','Scenes'),controls:t('设置','Settings')};
+   for(const b of sheet.querySelectorAll('[data-leaf]')){
+     b.textContent=labels[b.dataset.leaf];b.setAttribute('aria-pressed',String(page===b.dataset.leaf))
+   }
+   for(const sec of sheet.querySelectorAll('[data-sheet]'))sec.hidden=sec.dataset.sheet!==page;
+   const items={
+    home:['talk',t('对话选片','Film chat')],similar:['frames',t('以片找片','Find similar films')],
+    archive:['archive',t('浏览全部电影','All films'),t(films.length+' 部',films.length+' films')],
+    guide:['guide',t('选片指南','Quick tour')],modelHome:['spark',t('搜索与 AI 模型','Search and AI models')],
+    lookButton:['lookButton',t('胶片调色','Film looks')],full:[document.fullscreenElement?'exit':'full',document.fullscreenElement?t('退出全屏','Exit fullscreen'):t('全屏','Fullscreen')]
+   };
+   for(const b of sheet.querySelectorAll('[data-jump]')){
+     const key=b.dataset.jump;if(items[key])row(b,...items[key])
+   }
+   toggle(sheet.querySelector('[data-jump=motion]'),'motion',t('画面动效','Motion'),moving);
+   sheet.querySelector('[data-jump=full]').hidden=full.hidden;
+   syncScene();syncScore()
+ }
+ function pickPage(name){
+  if(page===name)return;
+  const body=$('.pocketContent'),start=body.getBoundingClientRect().height;
+  sectionMotion?.cancel();page=name;refreshPocket();
+  const end=body.getBoundingClientRect().height;
+  if(rollMotion()){
+   sectionMotion=body.animate([{height:start+'px'},{height:end+'px'}],{duration:275,easing:'cubic-bezier(.22,.72,.25,1)'});
+   body.querySelector('section:not([hidden])').animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:245,easing:'ease-out'})
+  }
+ }
+ function showPocket(name,source){
+   if(sheet.open||dialog.open||$('#coach').open||!reelMobile.matches)return;
+   owner=source;page=name;setMixer(false);refreshPocket();sheet.showModal();
+   sheet.scrollTop=0;owner.setAttribute('aria-expanded','true');
+   if(rollMotion())slideIn=sheet.animate([{opacity:.15,translate:'0 34px'},{opacity:1,translate:'0 0'}],{duration:350,easing:'cubic-bezier(.18,.78,.23,1)'})
+ }
+ function dismissPocket(now=false){
+  if(!sheet.open)return;
+  const finish=()=>{
+   sheet.close();sheet.style.removeProperty('translate');closing=null;sheet.classList.remove('leaving');
+   owner?.setAttribute('aria-expanded','false');owner=null;pan=null
+  };
+  if(now||!rollMotion()){closing?.cancel();slideIn?.cancel();finish();return}
+  if(closing)return;
+  const start=getComputedStyle(sheet).translate;
+  slideIn?.cancel();sheet.classList.add('leaving');
+  closing=sheet.animate([{opacity:1,translate:start==='none'?'0 0':start},{opacity:0,translate:'0 38px'}],{duration:188,easing:'cubic-bezier(.32,0,.55,1)'});
+  closing.onfinish=finish
+ }
+ button.onclick=()=>showPocket('pick',button);
+ stack.onclick=()=>showPocket('scenes',stack);
+ sheet.addEventListener('cancel',e=>{e.preventDefault();dismissPocket()});
+ sheet.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismissPocket()}});
+ sheet.addEventListener('click',e=>{
+   if(e.target===sheet||close.contains(e.target)){dismissPocket();return}
+   const leaf=e.target.closest('[data-leaf]');if(leaf){pickPage(leaf.dataset.leaf);return}
+   const jump=e.target.closest('[data-jump]')?.dataset.jump;if(!jump)return;
+   if(['motion','cycle','full'].includes(jump)){$('#'+jump).click();refreshPocket();return}
+   dismissPocket(true);
+   if(jump==='archive')browse.click();else $('#'+jump).click()
+ });
+ $('#pocketPlay').onclick=async()=>{await toggleSound();syncScore()};
+ for(const id of ['Music','Ambience']){
+   $('#pocket'+id).oninput=e=>{
+    const slider=$('#'+id.toLowerCase()+'Volume');slider.value=e.target.value;slider.oninput();syncScore()
+   }
+ }
+ const grip=$('.pocketGrip');
+ grip.onpointerdown=e=>{
+   if(!e.isPrimary)return;
+   grip.setPointerCapture(e.pointerId);pan={y:e.clientY,travel:0}
+ };
+ grip.onpointermove=e=>{
+   if(!pan)return;
+   pan.travel=Math.max(0,e.clientY-pan.y);
+   if(rollMotion())sheet.style.translate='0 '+pan.travel*.77+'px'
+ };
+ grip.onpointerup=grip.onpointercancel=e=>{
+   if(!pan)return;
+   const dy=pan.travel;pan=null;
+   if(dy>54&&e.type==='pointerup')dismissPocket();
+   else{
+    if(rollMotion())sheet.animate([{translate:'0 '+dy*.77+'px'},{translate:'0 0'}],{duration:230,easing:'ease-out'});
+    sheet.style.removeProperty('translate')
+   }
+ };
+ const watch=new MutationObserver(refreshPocket);
+ watch.observe(root,{attributes:true,attributeFilter:['data-scene']});
+ watch.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ document.addEventListener('fullscreenchange',refreshPocket);
+ reelMobile.addEventListener('change',placeDock);
+ placeDock();refreshPocket()
+})();
+
+/* Preserve the search on the far side of a modal. Regenerate from the active
+   filters, since a user may mark something watched or switch language inside. */
+function markSavedRows(){
+ for(const btn of document.querySelectorAll('#matches button[data-id]')){
+   const on=saved.has(Number(btn.dataset.id));
+   btn.classList.toggle('rowSaved',on);
+   if(on)btn.setAttribute('aria-label',btn.textContent+' · '+t('已收藏','Saved'));
+   else btn.removeAttribute('aria-label')
+ }
+}
+let rowReturn=null;
+function rememberRows(btn){
+ if(dialog.open||matchesBar.hidden||!query.value.trim())return;
+ rowReturn={source:btn?.querySelector('img')?.getBoundingClientRect(),text:query.value.trim(),id:btn?.dataset.id,keyboard:btn?.matches(':focus-visible')};
+}
+dialog.addEventListener('close',()=>{
+ if(dialog.open)return;
+ const state=rowReturn; rowReturn=null;
+ if(!state||state.text!==query.value.trim()||gate.wants)return;
+ suggestions();
+ if(state.keyboard&&document.activeElement!==query)
+   (matchesBar.querySelector('[data-id="'+state.id+'"]')||matchesBar.querySelector('button'))?.focus({preventScroll:true});
+});
+const takePhone=matchMedia('(max-width:670px) and (orientation:portrait)');
+let readingReason=false;
+dialog.addEventListener('close',()=>{if(!dialog.open)readingReason=false});
+takePhone.addEventListener('change',()=>{
+ const active=panel.querySelector('.result');
+ if(dialog.open&&active?.refreshTake)active.refreshTake();
+});
+function takeFade(el,x=0,y=0,duration=330,delay=0){
+ if(!el||!rollMotion())return;
+ return el.animate([{opacity:.12,transform:'translate3d('+x+'px,'+y+'px,0)'},{opacity:1,transform:'none'}],
+  {duration,delay,fill:'backwards',easing:'cubic-bezier(.2,.78,.24,1)'});
+}
+function advanceTake(direction){
+ const take=panel.querySelector('.take');
+ if(!take)return false;
+ takeFade(take.querySelector('.featured'),direction*48,0,410);
+ takeFade(take.querySelector('.identity'),direction*18,0,330,25);
+ takeFade(take.querySelector('.reading'),direction*12,0,300,55);
+ return true;
+}
+function installTake(result,f,n,count){
+ const find=s=>result.querySelector(s);
+ const copy=find('.copy'),hero=find('.featured'),title=find('.identity'),tools=find('.result-tools'),actions=find('.btnrow');
+ const titleMarkup=find('.micro').innerHTML;
+ const credit=find('.meta').lastElementChild;
+ const creditTitle=credit?.title,creditClass=credit?.className;
+ const takeTag=find('.micro');
+ if(count>1)result.style.setProperty('--take-position',(n+1)/count*100+'%');
+ const originals=[result,copy,actions,tools,hero,title,find('.meta'),find('.timing')].map(el=>[el,[...el.childNodes]]);
+ function make(tag,cls,text){
+   const el=document.createElement(tag);el.className=cls;
+   if(text)el.textContent=text;
+   if(tag==='button')el.type='button';
+   return el
+ }
+ function adapt(){
+   if(takePhone.matches===result.classList.contains('take'))return;
+   const current=document.activeElement;
+   if(!takePhone.matches){
+     result.classList.remove('take');
+     for(const [el,nodes] of originals)el.replaceChildren(...nodes);
+     if(credit){credit.className=creditClass;credit.title=creditTitle}
+     if(!find('.rank-name'))takeTag.innerHTML=titleMarkup;
+     result.onfocusin=result.onkeydown=result.onclick=null;
+     find('#swap')?.removeAttribute('aria-label');
+     find('.why')?.removeAttribute('hidden');find('.synopsis').removeAttribute('hidden');
+   }else{
+     result.classList.add('take');
+     const head=find('.panel-head'),micro=find('.micro');
+     if(count>0&&!find('.rank-name'))micro.textContent=String(n+1).padStart(2,'0')+' / '+String(count).padStart(2,'0');
+     const stage=make('div','takeStage');
+     const prev=find('#previous'),next=find('#swap');
+     if(next){
+       next.setAttribute('aria-label',t('下一部','Next film'));
+       stage.append(prev,hero,next);
+     }else stage.append(hero);
+     const meta=find('.meta'),director=meta.lastElementChild;
+     const end=find('.ends'),time=find('.timing');
+     meta.replaceChildren(meta.firstElementChild,end);
+     if(!time.textContent.trim())time.remove();
+     const reading=make('section','reading');
+     const plot=find('.synopsis'),why=find('.why'),warn=find('.warn');
+     const tabs=make('div','readingMode'),syn=make('button','plotTab',t('剧情','Story')),reason=make('button','reasonTab',t('推荐理由','Why this film'));
+     tabs.setAttribute('role','group');tabs.setAttribute('aria-label',t('影片介绍','Film notes'));
+     const info=make('div','takeStory'),notes=make('div','takeNotes');
+     info.append(plot);notes.append(why);
+     const detail=find('.moodRead')||find('.readback');
+
+     const setReading=(value,animate)=>{
+       readingReason=value;
+       info.hidden=value;notes.hidden=!value;
+       if(detail)detail.hidden=!value;
+       syn.setAttribute('aria-pressed',!value);reason.setAttribute('aria-pressed',value);
+       if(animate){
+         takeFade(value?notes:info,0,5,235);
+         const overflow=warn.getBoundingClientRect().bottom+12-foot.getBoundingClientRect().top;
+         const room=stage.getBoundingClientRect().top+stage.offsetHeight*.5-head.getBoundingClientRect().bottom-26;
+         if(value&&overflow>0&&room>0)
+           dialog.scrollBy({top:Math.min(overflow,room),behavior:rollMotion()?'smooth':'instant'});
+       }
+     };
+     syn.onclick=()=>{if(readingReason)setReading(false,true)};
+     reason.onclick=()=>{if(!readingReason)setReading(true,true)};
+     setReading(readingReason,false);
+     tabs.append(syn,reason);
+     if(director){
+       director.className='takeDirector';director.dataset.label=t('导演','Dir.');
+       director.title=t('导演','Director');
+       tabs.append(director)
+     }
+     reading.append(tabs,info,notes,warn);if(detail)reading.append(detail);
+     const foot=make('div','takeFoot');
+     const bar=make('div','takeBar'),more=make('button','takeMore','•••');
+     more.setAttribute('aria-label',t('更多操作','More options'));
+     more.setAttribute('aria-controls','takeExtras');
+     const primary=actions.querySelector('.primary');
+     bar.append(find('.heart'),find('.where'),more,primary);
+     tools.append(...actions.children);
+     const extra=make('div','takeExtras');extra.id='takeExtras';
+     extra.append(tools);
+     if(time.textContent.trim())extra.append(time);
+     function expand(open,focus=false){
+       more.setAttribute('aria-expanded',open);
+       extra.hidden=!open;
+       if(open)takeFade(extra,0,9,245);
+       if(focus)(open?tools.querySelector('button'):more)?.focus({preventScroll:true})
+     }
+     expand(false);
+     more.onclick=e=>expand(extra.hidden,e.detail===0);
+     foot.append(extra,bar);
+     copy.replaceChildren(title,reading,foot);
+     result.replaceChildren(head,stage,copy);
+     result.onkeydown=e=>{
+       if(e.key==='Escape'&&extra.isConnected&&!extra.hidden){
+         e.preventDefault();e.stopPropagation();expand(false,true)
+       }
+     };
+     result.onclick=e=>{if(extra.isConnected&&!extra.hidden&&!foot.contains(e.target))expand(false)};
+     result.onfocusin=e=>{if(extra.isConnected&&!extra.hidden&&!foot.contains(e.target))expand(false)};
+   }
+   if(current?.isConnected&&result.contains(current)&&current.getClientRects().length)current.focus({preventScroll:true});
+   else if(!result.contains(document.activeElement))find('h2').focus({preventScroll:true})
+ }
+ result.refreshTake=adapt;
+ adapt();
+ // Animate the real print from the row that was tapped. Only consume this
+ // source once, so stepping across films and returning from tickets stay local.
+ const source=rowReturn?.source;
+ if(rowReturn)rowReturn.source=null;
+ if(!source?.width||!takePhone.matches||!rollMotion()||rowReturn.id!==String(f.id))return;
+ result.classList.add('fromRow');
+ const dest=hero.getBoundingClientRect();
+ const tx=source.left+source.width/2-dest.left-dest.width/2;
+ const ty=source.top+source.height/2-dest.top-dest.height/2;
+ if(dest.width&&source.top<innerHeight&&source.bottom>0){
+   hero.animate([
+     {transform:'translate3d('+tx+'px,'+ty+'px,0) scale('+source.width/dest.width+')',opacity:.78},
+     {transform:'none',opacity:1}
+   ],{duration:510,easing:'cubic-bezier(.22,.78,.16,1)'});
+   takeFade(title,0,10,340,115);takeFade(find('.reading'),0,8,300,165);
+ }
+}
+
 if(!sceneLink())rooms.openLink();
 if(firstLook&&!dialog.open)playOpening(true);
 })();
