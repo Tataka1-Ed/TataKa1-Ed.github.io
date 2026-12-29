@@ -3264,7 +3264,7 @@ html.grading #projector .screen:after{opacity:.3}
 
 #mf-boot{position:fixed;z-index:999;top:16%;left:50%;transform:translateX(-50%);background:#12201ff5;border:1px solid #ffffff40;border-radius:14px;padding:12px 18px;color:#fff3dd;text-align:center;max-width:92vw;width:max-content;font:14px/1.5 system-ui,sans-serif}#mf-boot button{color:#ff956c;padding:8px 10px;text-decoration:underline}#mf-boot[hidden],#mf-boot button[hidden]{display:none}
 </style>
-<style id="moodframe-4-3">/* Moodframe · light controls. Load last, after finish.css. */
+<style id="moodframe-4-4">/* Moodframe · light controls. Load last, after finish.css. */
 :root {
   --light-type:#ffbf97;
   --light-focus:#ff9966;
@@ -4656,6 +4656,235 @@ body:has(#modal[open] .take) #notice{inset:calc(64px + env(safe-area-inset-top))
  #modal #panel .take .meta{margin-top:8px}
  #modal .take .reading{margin-top:6px}
  #modal #panel .take :is(.synopsis,.why){line-height:1.58;font-size:15px;margin:9px 0 7px}
+}
+
+/* Compare the runtime of each print against the film in focus. */
+#modal:has([data-page=side]){width:min(790px,96vw);background:#0b1211}
+#modal #panel[data-page=side]{
+ --sidePad:clamp(22px,4vw,40px);
+ background:linear-gradient(to bottom,#080f0f66,#0a1211 76%),
+ radial-gradient(ellipse at 15% 10%,color-mix(in srgb,var(--film-light) 44%,transparent),transparent 64%),
+ radial-gradient(ellipse at 85% 3%,color-mix(in srgb,var(--film-rim) 46%,transparent),transparent 65%),#0b1514;
+ padding:0 var(--sidePad)
+}
+#modal #panel[data-page=side] .panel-head{
+ margin:0;position:sticky;top:0;z-index:4;min-height:62px;
+ background:linear-gradient(#0a13129e,transparent);margin-inline:calc(-1 * var(--sidePad));padding:0 98px 0 var(--sidePad);
+ backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
+}
+#modal #panel[data-page=side] .micro{color:#f5c9aa;font:12px/1 var(--mono);letter-spacing:.14em}
+#modal #panel[data-page=side] .panel-head .iconbtn{margin-left:-10px}
+#modal #panel[data-page=side] #panel-title{margin:4px 0 0;letter-spacing:.025em;font-weight:600}
+#modal .decision{display:flex;flex-direction:column;max-width:100%;width:100%}
+#modal .decision .match-head{margin:3px 0 16px;gap:20px;justify-content:flex-start}
+#modal .decision .match-head button{font-size:14px;gap:6px;min-height:44px;color:#f0e3d1;white-space:nowrap}
+#modal .decision .match-head .lineupMode{margin-right:auto;color:#ffd2b0}
+#modal .decision .match-head .lineupMode:after{content:'';width:6px;height:6px;border-right:1px solid;border-bottom:1px solid;transform:translateY(-2px) rotate(45deg);margin-left:4px}
+#modal .decision .match-head .lineupMode[aria-pressed=true]:after{transform:translateY(2px) rotate(225deg)}
+#modal .decision .match-head svg{width:16px;height:16px}
+#modal .decision .match-grid{gap:6px clamp(12px,2.5vw,24px);touch-action:pan-y pinch-zoom}
+#modal .decision .match-card{grid-row:span 6;grid-template-rows:auto 2.7em auto auto auto auto;row-gap:5px;outline-offset:4px;justify-items:center;text-align:center}
+@supports(grid-template-rows:subgrid){
+ #modal .decision .match-card{grid-template-rows:subgrid}
+}
+#modal .decision .match-image{height:auto;width:min(100%,25svh,180px);aspect-ratio:2/3;justify-self:center;border-radius:3px;box-shadow:0 12px 24px #0005}
+#modal .decision .match-image img{object-fit:cover;user-select:none;-webkit-user-drag:none}
+#modal .decision .match-image i{display:none}
+#modal .decision .match-card[aria-pressed=true] .match-image{outline:1px solid #ffad7e;outline-offset:4px;box-shadow:0 10px 38px -9px color-mix(in srgb,var(--film-light) 68%,#000)}
+#modal .decision .match-card[aria-pressed=false] .match-image img{filter:brightness(.76) saturate(.76)}
+#modal .decision .match-card strong{margin-top:10px;font:500 17px/1.36 var(--song);text-wrap:balance}
+#modal .decision .match-card[aria-pressed=true] strong{color:#ffcaa6}
+#modal .decision .match-time{font-size:15px;font-weight:500;line-height:1.2;margin-top:3px}
+#modal .decision .match-track{height:2px;border-radius:0;width:88%;margin:4px 0}
+#modal .decision .match-end{font-size:13px;letter-spacing:0;line-height:1.3;color:#e8e3d7}
+#modal .decision .diffTime{font-size:13px;line-height:1.32;color:#c6c5ba;font-variant-numeric:tabular-nums}
+#modal .decision .diffTime[data-sign=base]{color:#ffba94}
+#modal .decision .diffTime[data-sign=less]{color:#a0d9c4}
+#modal #lineupNotes{margin:24px 0 0;padding:0 0 20px;border-top:1px solid #fff0d727;touch-action:pan-y pinch-zoom;min-height:170px}
+#modal .decision .storyText{text-align:left;min-width:0;overflow-wrap:anywhere;width:100%;display:block}
+#modal .decision .storyText h3{font:600 24px/1.4 var(--song);color:#fff2df;margin:17px 0 4px;text-wrap:balance}
+#modal .decision .storyMeta{color:#f5bd9a;font-size:13px;line-height:1.55}
+#modal .decision .storyText p{color:#f7f0e1;font-size:16px;line-height:1.68;margin:12px 0 7px;text-wrap:pretty}
+#modal .decision .storyText small{display:block;font-size:13px;line-height:1.55;color:#bcbfb6}
+#modal #lineupNotes.allStories{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:20px}
+#modal .decision .compareStory{align-items:start;justify-content:start;text-align:left;white-space:normal;border-top:2px solid transparent}
+#modal .decision .compareStory[aria-pressed=true]{border-color:#ff8c63}
+#modal .decision .compareStory h3{font-size:18px}
+#modal .decision .compareStory[aria-pressed=true] h3{color:#ffbf97}
+#modal .decision .compareStory p{font-size:15px}
+#modal .decision .match-foot{position:sticky;margin-top:auto;bottom:0;z-index:3;background:#0a1211fa;box-shadow:0 -10px 18px #0a1211c7;padding:11px 0 calc(12px + env(safe-area-inset-bottom))}
+#modal .decision .match-foot button{min-height:46px;padding:0 8px;white-space:nowrap}
+#modal .decision .match-foot>div{gap:24px}
+#modal .decision .match-foot .heart{padding-left:0;color:#eae4d3}
+#modal .decision .match-foot .heart[aria-pressed=true]{color:#ffae89}
+@media(max-width:670px){
+ #modal:has([data-page=side]){width:100%;max-width:none;max-height:100dvh;height:100dvh;border:none;border-radius:0;scrollbar-width:none;scroll-padding:70px 0 90px}
+ #modal #panel[data-page=side]{--sidePad:clamp(16px,5.65vw,32px);display:flex;flex-direction:column;min-height:100dvh}
+ #modal #panel[data-page=side] .panel-head{min-height:calc(58px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);flex:none}
+ #modal:has([data-page=side]) .close-rail{top:env(safe-area-inset-top)}
+ #modal:has([data-page=side]) .close-rail button{top:7px;right:10px;min-width:44px;min-height:44px}
+ #modal:has([data-page=side]) .close-rail [data-switch]{right:55px}
+ #modal #panel[data-page=side] #panel-title{margin:clamp(4px,1.75svh,17px) 0 0;font-size:clamp(24px,7.4vw,34px)}
+ #modal .decision{flex:auto}
+ #modal .decision .match-head{margin:4px 0 15px;gap:16px}
+ #modal .decision .match-head button{font-size:13px}
+ #modal .decision .match-grid{column-gap:clamp(11px,3.7vw,20px)}
+ #modal .decision .match-image{width:min(100%,22svh)}
+ #modal .decision .match-card strong{font-size:15px}
+ #modal .decision .match-time{font-size:14px}
+ #modal .decision :is(.diffTime,.match-end){font-size:12px}
+ #modal #lineupNotes.allStories{display:block}
+ #modal .decision .compareStory{padding:0 0 14px;border-top:1px solid #fff2;width:100%}
+ #modal .decision .compareStory[aria-pressed=true] h3:after{content:' ✓';font:14px/1 system-ui}
+ #modal .decision .match-foot>div{justify-content:space-between;gap:8px}
+ #modal .decision .match-foot button{padding-inline:4px;font-size:15px}
+ #modal .decision .match-foot .heart{margin-right:0}
+}
+@media(max-height:735px) and (max-width:670px){
+ #modal #panel[data-page=side] #panel-title{font-size:23px;margin-top:2px}
+ #modal .decision .match-head{margin:0 0 9px}
+ #modal .decision .match-image{width:min(100%,19svh)}
+ #modal .decision .match-card{row-gap:3px}
+ #modal .decision .match-card strong{margin-top:8px;font-size:14px}
+ #modal #lineupNotes{margin-top:14px;padding-bottom:12px;min-height:130px}
+ #modal .decision .storyText h3{font-size:19px;margin-top:10px}
+ #modal .decision .storyText p{font-size:15px;line-height:1.5;margin-top:6px}
+ #modal .decision .match-foot{padding:6px 0 calc(7px + env(safe-area-inset-bottom))}
+}
+@media(max-width:365px){
+ #modal .decision .match-head{gap:9px}
+ #modal .decision .match-head svg,#modal .decision #matchTicket svg{display:none}
+ #modal .decision .match-head button{font-size:12px}
+ #modal .decision .match-foot button{font-size:14px}
+ #modal .decision .match-end{font-size:11.5px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #modal .decision .match-image{transition:transform .39s cubic-bezier(.2,.75,.2,1),box-shadow .4s ease}
+ body:not(.still) #modal .decision .match-card[aria-pressed=false] .match-image{transform:scale(.935)}
+ body:not(.still) #modal .decision .match-card:active .match-image{transform:scale(.91)}
+}
+#modal .decision :is(.tinyPrint,.choiceCaption){display:none}
+#modal .decision.isList .choiceCaption{display:block;color:#ffc8a4;font-size:13px;line-height:1.6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#modal .decision .compareStory{border-radius:0}
+@media(max-width:670px){
+ #modal .decision.isList .match-grid{display:none}
+ #modal .decision.isList #lineupNotes{border:0;margin:0}
+ #modal .decision.isList .compareStory{display:grid;grid-template-columns:clamp(46px,14vw,70px) minmax(0,1fr);gap:14px;padding:15px 0}
+ #modal .decision.isList .tinyPrint{display:block;aspect-ratio:2/3;align-self:start;background:#0c1615}
+ #modal .decision.isList .tinyPrint img{display:block;aspect-ratio:2/3;width:100%;height:100%;object-fit:cover}
+ #modal .decision.isList [aria-pressed=false] .tinyPrint{opacity:.74}
+ #modal .decision.isList .storyText h3{font-size:18px;margin:0 0 3px}
+ #modal .decision.isList .storyText p{font-size:14px;line-height:1.6;margin:7px 0 4px}
+ #modal .decision.isList .storyText :is(small,.storyMeta){font-size:12px}
+ #modal .decision .match-card strong{word-break:normal;line-break:strict}
+}
+@media(max-width:670px) and (max-height:610px){
+ #modal #panel[data-page=side] #panel-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #modal .decision .match-image{width:min(100%,16.8svh)}
+ #modal .decision .match-card strong{margin-top:5px}
+ #modal .decision .match-track{margin:2px 0}
+ #modal .decision .match-head{margin:0 0 6px}
+ #modal #lineupNotes{padding-bottom:9px;margin-top:10px}
+ #modal .decision .storyText small{font-size:12px}
+}
+@media(min-width:671px){
+ #modal #panel[data-page=side]{position:relative}
+ #modal #panel[data-page=side] #panel-title{font-size:clamp(23px,3.6vh,32px);margin:0 0 26px}
+ #modal .decision .match-head{position:absolute;right:var(--sidePad);top:59px;margin:0}
+ #modal .decision .match-image{width:clamp(90px,18.6svh,173px);max-width:96%}
+ #modal .decision .match-card strong{font-size:17px}
+ #modal .decision .match-card:focus-visible{outline-offset:5px}
+ #modal .decision .match-card:focus-visible .match-image{outline:none}
+ #modal .decision:not(.isList) .storyText :is(.storyMeta,h3){display:inline}
+ #modal .decision:not(.isList) .storyMeta{margin-left:18px}
+ #modal #lineupNotes{margin-top:20px;min-height:0;padding:13px 0 16px}
+ #modal .decision .storyText h3{font-size:21px}
+ #modal .decision .storyText p{margin:6px 0}
+ #modal .decision .match-foot{padding:7px 0 8px}
+ #modal .decision.isList .storyText h3{margin:8px 0 4px;font-size:18px}
+}
+@media(min-width:671px) and (max-height:770px){
+ #modal .decision .match-image{width:16svh}
+ #modal .decision .match-card{row-gap:3px}
+ #modal .decision .match-time{margin-top:0}
+ #modal .decision .match-grid{row-gap:3px}
+ #modal .decision .match-card strong{margin-top:6px}
+ #modal #lineupNotes{margin-top:14px}
+}
+@media(min-width:671px) and (max-width:800px){
+ #modal #panel[data-page=side] #panel-title{font-size:22px}
+ #modal .decision .match-head{top:55px;gap:14px}
+ #modal .decision .match-head button{font-size:13px}
+}
+@media(min-width:671px){
+ #modal .decision.isList .choiceCaption{display:none}
+ #modal .decision.isList .match-image{width:clamp(72px,14.5svh,149px)}
+ #modal .decision.isList .match-card{row-gap:3px}
+ #modal .decision.isList .match-card strong{margin-top:6px}
+ #modal .decision.isList .match-time{margin-top:0}
+ #modal .decision.isList #lineupNotes{margin-top:13px;padding:8px 0 12px}
+ #modal .decision.isList .storyText p{line-height:1.55}
+}
+
+/* Use one full-width row, even when posters are normally start-aligned in the grid.
+   Reserve a real action column and keep numeric cells intact at every font size. */
+#library.index-mode{width:100%;max-width:100%;min-width:0;container-type:inline-size;container-name:filmShelf}
+#library.index-mode .tile{
+ align-self:stretch;width:100%;max-width:100%;min-width:0;
+ display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;
+ column-gap:clamp(10px,1.8vw,32px)
+}
+#library.index-mode .tile .save{
+ position:static;transform:none;justify-self:end;align-self:center;width:44px;height:44px;
+ margin:0;display:flex;justify-content:center;align-items:center;backdrop-filter:none
+}
+#library.index-mode .tile .movie{
+ width:100%;min-width:0;display:grid;
+ grid-template-columns:clamp(44px,4vw,54px) minmax(0,1fr) minmax(0,48%);
+ gap:6px clamp(14px,1.8vw,30px);padding:12px 0 12px 2px;align-items:center;
+}
+#library.index-mode .tile .cover{grid-area:1/1}
+#library.index-mode .tile .movie strong{
+ grid-area:1/2;min-width:0;max-width:100%;margin:0;
+ font-size:clamp(17px,1.55vw,23px);line-height:1.4;
+ text-wrap:pretty;word-break:normal;overflow-wrap:anywhere;line-break:strict;
+ -webkit-line-clamp:unset;white-space:normal;display:block;align-self:center
+}
+#library.index-mode .tile .index-meta{
+ grid-area:1/3;width:100%;min-width:0;display:grid;
+ grid-template-columns:minmax(0,1fr) 5ch max(8ch,5.5em);
+ align-items:center;gap:5px clamp(12px,1.85vw,34px);
+ font-size:clamp(.83rem,1.12vw,.97rem);line-height:1.5;font-variant-numeric:tabular-nums
+}
+#library.index-mode .index-meta span:first-child{min-width:0;text-wrap:pretty;overflow-wrap:anywhere}
+#library.index-mode .index-meta span:nth-child(2){text-align:center}
+#library.index-mode .index-meta span:not(:first-child){white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+#library.index-mode .tile .shelf-source{grid-area:2/2/3/-1;white-space:normal;overflow-wrap:anywhere}
+@container filmShelf (max-width: 740px){
+ #library.index-mode .tile{column-gap:6px}
+ #library.index-mode .tile .movie{
+  grid-template-columns:clamp(44px,10cqw,54px) minmax(0,1fr);grid-template-rows:auto auto;
+  gap:4px 13px;padding:12px 0
+ }
+ #library.index-mode .tile .cover{grid-area:1/1/3/2;align-self:center}
+ #library.index-mode .tile .movie strong{align-self:end;font-size:clamp(16px,3.25cqw,19px);line-height:1.35}
+ #library.index-mode .tile .index-meta{grid-area:2/2;align-self:start;display:flex;flex-wrap:wrap;gap:3px 11px;font-size:.83rem}
+ #library.index-mode .tile .shelf-source{grid-area:3/2}
+}
+@container filmShelf (max-width: 510px){
+ #library.index-mode .tile .index-meta{font-size:.8rem;line-height:1.4;gap:3px 8px}
+ #library.index-mode .index-meta span:first-child{flex-basis:100%}
+ #library.index-mode .index-meta span:last-child:before{content:'·';margin-right:8px;color:#e7d8bca8}
+}
+/* Fallback for older browsers without container queries. */
+@supports not (container-type:inline-size){
+ @media(max-width:900px){
+  #library.index-mode .tile .movie{grid-template-columns:44px minmax(0,1fr);gap:6px 12px}
+  #library.index-mode .tile .index-meta{grid-area:2/2;display:flex;flex-wrap:wrap}
+  #library.index-mode .tile .cover{grid-row:1/3}
+  #library.index-mode .tile .shelf-source{grid-area:3/2}
+  #library.index-mode .tile .movie strong{align-self:end}
+ }
 }
 </style></head>
 <body>
@@ -15412,73 +15641,126 @@ window.MF.tones=[["#4bc8f2","#c7c754"],["#4bc8f2","#c78d54"],["#4b9ff2","#c7aa54
    editing=true;redraw();
    $('#libinfo').scrollIntoView({block:'start',behavior:moving()?'smooth':'instant'});
   }
-  function open(slots,first=slots[0]){
+   // The lineup is supplied by the caller. Never rerank a set the user just saw.
+ function open(slots,first=slots[0],context={}){
    if(slots.length<2||slots.length>3)return;
-   let active=first.id,expanded=false;
-   // Capture geometry before the dialog replaces its content. Later renders
-   // (language changes or Back) must not replay the entrance.
-   const source=dialog.open?panel:$('#archive');
-   const starts=moving()?slots.map(f=>source?.querySelector('[data-pick="'+f.id+'"] .tri-picture, [data-unpick="'+f.id+'"]')?.getBoundingClientRect()):[];
-
+   const locate=id=>slots.findIndex(f=>f.id===id);
+   let active=first.id,both=false;
+   const narrow=()=>matchMedia('(max-width:670px)').matches;
+   const animate=()=>moving()&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
    function view(){
-    const {spread,rows}=summary(slots,saved,watched);
-    const primary=rows.find(row=>row.f.id===active).f;
-    const label=t('并排对比','Side by side');
-    const time=spread?t('最短和最长相差 '+spread+' 分钟',spread+' min between shortest and longest'):t('片长相同','Same runtime');
-    const cards=rows.map(({f,delta,progress,seen,saved:liked})=>{
-     const ribbon=seen?t('已看','Seen'):liked?t('想看','Saved'):'';
-     return '<button class="match-card" data-choice="'+f.id+'" aria-pressed="'+(active===f.id)+'">'+
-       '<span class="match-image">'+cover(f,true)+'<small '+(ribbon?'':'hidden')+'>'+ribbon+'</small>'+'<i>'+icon('check')+'</i></span>'+
-       '<strong>'+html(I.title(f))+'</strong><span class="match-meta">'+f.year+' · '+html(I.word(f.region))+'</span>'+
-       '<span class="match-time">'+I.mins(f.mins)+'</span><span class="match-track"><i style="width:'+progress+'%"></i></span>'+
-       '<span class="match-end tri-end" data-runtime="'+f.mins+'">'+finishTime(f.mins)+'</span>'+
-       (spread?'<span class="delta'+(delta?'':' fastest')+'">'+(delta?'+'+I.mins(delta):t('最短','Shortest'))+'</span>':'')+
-       '<span class="match-mood">'+html(I.tags(f).slice(0,2).join(' · '))+'</span></button>';
-    }).join('');
-    const alert=t('剧情与观影提示','Story & content notes');
-    const description=rows.map(({f})=>'<div><p>'+html(I.synopsis(f))+'</p><small>'+html(I.warning(f))+'</small></div>').join('');
-    show('side',heading(label,'SCREEN TEST')+'<section class="match-body" style="--count:'+slots.length+'" data-literal>'+
-     '<div class="match-head"><span>'+time+'</span><button id="matchShare">'+icon('share')+t('分享','Share')+'</button></div>'+
-     '<div class="match-grid">'+cards+'</div>'+
-     '<details class="match-more" '+(expanded?'open':'')+'><summary>'+alert+'</summary><div class="match-grid">'+description+'</div></details>'+
-     '<div class="match-foot"><span id="match-title" aria-live="polite"></span><div><button id="matchSave" class="heart" data-save="'+active+'"></button>'+
-     '<button id="matchDetail" class="outline">'+t('详情','Details')+'</button>'+
-     '<button id="matchTicket" data-action="ticket" class="primary" data-id="'+active+'">'+icon('ticket')+t('就看它','Pick this')+'</button></div></div></section>',true);
-    const buttons=Array.from(panel.querySelectorAll('[data-choice]'));
-    for(const [i,b] of buttons.entries()){
-     mf.lightFilm(b,slots[i].id);
-     const from=starts[i],image=b.querySelector('.match-image');
-     if(from?.width&&from.bottom>0&&from.top<innerHeight&&image.animate){
-      const to=image.getBoundingClientRect();
-      const x=from.left+from.width/2-to.left-to.width/2,y=from.top+from.height/2-to.top-to.height/2;
-      if(to.width)image.animate([
-       {transform:'translate('+x+'px,'+y+'px) scale('+Math.min(1.65,from.width/to.width)+')',opacity:.3},
-       {opacity:1,offset:.58},{transform:'none',opacity:1}
-      ],{duration:475,delay:44*i,easing:'cubic-bezier(.17,.8,.24,1)',fill:'backwards'});
-     }
-     b.onclick=()=>{select(slots[i]);sound.cue('focus')};
-     b.onkeydown=e=>{
-      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-      e.preventDefault();
-      const next=buttons[(i+buttons.length+(e.key==='ArrowRight'?1:-1))%buttons.length];
-      next.focus();next.click();
+     const {rows}=summary(slots,saved,watched);
+     const card=({f,progress,saved:liked,seen})=>{
+       const ribbon=seen?t('已看','Seen'):liked?t('想看','Saved'):'';
+       return '<button type="button" class="match-card" data-choice="'+f.id+'" aria-pressed="'+(active===f.id)+'">'+
+        '<span class="match-image">'+cover(f,true)+'<small '+(ribbon?'':'hidden')+'>'+ribbon+'</small><i>'+icon('check')+'</i></span>'+
+        '<strong>'+html(I.title(f))+'</strong>'+
+        '<span class="match-time">'+I.mins(f.mins)+'</span>'+
+        '<span class="match-track"><i style="width:'+progress+'%"></i></span>'+
+        '<span class="match-end tri-end" data-runtime="'+f.mins+'">'+finishTime(f.mins)+'</span>'+
+        '<span class="diffTime"></span></button>';
      };
-    }
-    function select(f){
-     active=f.id;mf.lightFilm(panel,active);
-     buttons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.choice===active));
-     $('#match-title').textContent=t('已选《'+f.title+'》','Your pick · '+f.en);
-     $('#matchTicket').dataset.id=active;
-     $('#matchSave').dataset.save=active;
-     updateSaved();
-    }
-    starts.length=0;select(primary);
-    $('.match-more').ontoggle=e=>{expanded=e.currentTarget.open};
-    $('#matchShare').onclick=()=>shareThree({slots,active});
-    $('#matchDetail').onclick=()=>goResults(slots,()=>t('并排对比','Side by side'),false,{compared:true,onFilm:f=>{active=f.id}},slots.findIndex(f=>f.id===active));
+     const headingText=t('今晚，选哪部？','Which one tonight?');
+     show('side',heading(headingText,'MOODFRAME')+
+       '<section class="match-body decision" style="--count:'+slots.length+'" data-literal>'+
+       '<div class="match-head"><button class="lineupMode" type="button" aria-controls="lineupNotes"></button>'+
+       (context.deck?'<button id="refineSet" type="button">'+icon('frames')+t('筛选与换片','Refine picks')+'</button>':'')+
+       '<button id="matchShare" type="button">'+icon('share')+t('分享','Share')+'</button></div>'+
+       '<div class="match-grid" aria-label="'+t('选择一部电影','Choose a film')+'">'+rows.map(card).join('')+'</div>'+
+       '<div id="lineupNotes" aria-live="polite" aria-atomic="true"></div>'+
+       '<div class="match-foot"><span class="choiceCaption" aria-live="polite"></span><div><button id="matchSave" class="heart" data-save="'+active+'"></button>'+
+       '<button id="matchDetail" class="outline">'+t('看详情','Details')+'</button>'+
+       '<button id="matchTicket" data-action="ticket" class="primary" data-id="'+active+'">'+icon('ticket')+t('就看它','Pick this')+'</button></div></div></section>',true);
+     const btns=[...panel.querySelectorAll('.match-card')];
+     const area=$('#lineupNotes'),mode=$('.lineupMode'),body=$('.decision');
+     function renderNotes(direction=0){
+       const f=slots[locate(active)];
+       mode.setAttribute('aria-pressed',both);
+       mode.textContent=both?t('回到海报','Posters'):t('看全部剧情','All stories');
+       area.classList.toggle('allStories',both);
+       body.classList.toggle('isList',both);
+       const story=film=>'<div class="storyText"><h3>'+html(I.title(film))+'</h3>'+
+         '<div class="storyMeta">'+html((both?[I.mins(film.mins),I.word(film.region)]:[film.year,I.word(film.region)]).concat(I.tags(film).slice(0,2)).join(' · '))+'</div>'+
+         '<p>'+html(I.synopsis(film))+'</p><small>'+html(I.warning(film))+'</small></div>';
+       area.innerHTML=both?slots.map(film=>'<button class="compareStory" type="button" aria-pressed="'+(active===film.id)+'" data-story="'+film.id+'">'+'<span class="tinyPrint">'+cover(film,true)+'</span>'+story(film)+'</button>').join(''):story(f);
+       area.querySelectorAll('[data-story]').forEach(b=>b.onclick=()=>select(+b.dataset.story));
+       if(animate()&&!both&&direction)area.animate([
+         {transform:'translateX('+direction*14+'px)',opacity:.25},{transform:'none',opacity:1}
+       ],{duration:270,easing:'cubic-bezier(.2,.75,.24,1)'});
+     }
+     function select(id){
+       const prior=active;
+       active=id;
+       mf.lightFilm(panel,id);
+       const film=slots[locate(active)];
+       btns.forEach((b,i)=>{
+         const f=slots[i],current=f.id===active,diff=f.mins-film.mins;
+         b.setAttribute('aria-pressed',current);
+         const delta=b.querySelector('.diffTime');
+         delta.dataset.sign=current?'base':diff<0?'less':'more';
+         delta.textContent=current?t('已选','Selected'):diff===0?t('同样长','Same length'):
+           t((diff<0?'短 ':'长 ')+Math.abs(diff)+' 分钟',Math.abs(diff)+' min '+(diff<0?'less':'more'));
+       });
+       if(both&&area.childElementCount===slots.length){
+         area.querySelectorAll('[data-story]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.story===id));
+       }else renderNotes(Math.sign(locate(id)-locate(prior)));
+       $('.choiceCaption').textContent=t('已选《'+film.title+'》','Selected · '+I.title(film));
+       $('#matchTicket').dataset.id=id;
+       $('#matchTicket').setAttribute('aria-label',t('就看《'+film.title+'》','Pick '+I.title(film)));
+       $('#matchSave').dataset.save=id;
+       updateSaved();
+       context.change?.(film);
+       if(id!==prior)sound.cue('focus');
+     }
+     btns.forEach((b,i)=>{
+       mf.lightFilm(b,slots[i].id);
+       b.onclick=()=>select(slots[i].id);
+       b.onkeydown=e=>{
+         if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+         e.preventDefault();
+         const dest=e.key==='Home'?0:e.key==='End'?btns.length-1:(i+(e.key==='ArrowRight'?1:-1)+btns.length)%btns.length;
+         btns[dest].focus({preventScroll:true});select(slots[dest].id)
+       }
+     });
+     mode.onclick=()=>{
+       both=!both;renderNotes();dialog.scrollTop=0;
+       if(animate()){
+         const target=both?area:$('.match-grid');
+         target.animate([{opacity:.25,transform:'translateY(7px)'},{opacity:1,transform:'none'}],
+          {duration:300,easing:'cubic-bezier(.2,.78,.24,1)'});
+       }
+     };
+     $('#matchShare').onclick=()=>shareThree({slots,active});
+     if(context.deck)$('#refineSet').onclick=()=>context.deck(slots[locate(active)]);
+     $('#matchDetail').onclick=()=>goResults(slots,()=>t('并排对比','Side by side'),false,
+       {compared:true,onFilm:f=>{active=f.id;context.change?.(f)}},locate(active));
+     select(active);
+
+     // Leave vertical scrolling, pinch zoom and interactive controls to the browser.
+     let start,ignore=0;
+     body.addEventListener('pointerdown',e=>{
+       start=null;
+       if(both||e.pointerType==='mouse'||!e.isPrimary||!narrow()||e.target.closest('.match-head,.match-foot,.compareStory'))return;
+       ignore=0;start={x:e.clientX,y:e.clientY,id:e.pointerId};
+     });
+     body.addEventListener('pointercancel',()=>{start=null});
+     body.addEventListener('pointerup',e=>{
+       if(!start||e.pointerId!==start.id)return;
+       const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;
+       const i=locate(active),next=mf.shortlist.slide(i,slots.length,dx,dy);
+       if(i===next)return;
+       ignore=performance.now()+340;
+       select(slots[next].id)
+     });
+     body.addEventListener('click',e=>{
+       if(e.detail&&performance.now()<ignore&&e.target.closest('.match-grid')){
+         e.stopImmediatePropagation();e.preventDefault()
+       }
+     },true);
    }
    go(view);
-  }
+ }
+
   return {redraw,enable,open,intercept};
  };
 })();
@@ -16365,7 +16647,9 @@ function suggestions(){
  if(specified&&list.length>=2&&!form){
   const compare=document.createElement('button');compare.type='button';
   compare.className='view-three';compare.innerHTML=icon('frames')+t('对比候选','Compare');
-  compare.onclick=()=>{if(query.value.trim()===text)openThree(list,{query:q,text});else suggestions()};
+  compare.onclick=()=>{if(query.value.trim()!==text){suggestions();return}
+    rememberRows(compare);dismissMatches();
+    comparisons.open(found,found[0],{deck:f=>openThree(list,{query:q,text,fromRows:true},f)})};
   understood.append(compare);understood.hidden=false;
  }
  matchesBar.scrollLeft=0;matchesBar.hidden=!found.length;$('#quick').hidden=!!found.length||!understood.hidden;
@@ -16512,7 +16796,7 @@ function chooseEndTime(items,held,previous,ceiling,apply){
  go(render);
 }
 function openThree(input,origin,first){
- dismissMatches();
+ rememberRows();dismissMatches();
  const shared=!!origin.shared;
  let plan=null;
  const excludeSeen=()=>origin.library?origin.unseen:!shared&&(origin.fromSaved||prefs.hideWatched);
@@ -16524,7 +16808,7 @@ function openThree(input,origin,first){
   const old=slots.find(f=>f.id===active&&limited.includes(f));
   model=window.MF.shortlist.create(limited,old,keep);
  }
- let model=window.MF.shortlist.create(input,first,[],shared),limit=0;
+ let model=window.MF.shortlist.create(input,first,[],shared||origin.fromRows),limit=0;
  const timed=shared?[]:[90,120].filter(n=>input.some(f=>f.mins>n)&&input.filter(f=>f.mins<=n).length>=2);
  function budget(slots,held){
   if(shared)return '';
@@ -16590,7 +16874,7 @@ function openThree(input,origin,first){
    updateSaved();updateFinishTimes();
    $('#triOpen').onclick=()=>{
     const box=$('.tri-select[aria-pressed=true] .tri-picture').getBoundingClientRect();
-    goResults(slots,label,false,{...origin,compared:true},slots.indexOf(f));
+    goResults(slots,label,false,{...origin,compared:true,onFilm:f=>model.select(f.id)},slots.indexOf(f));
     projection.enlarge(box)
    };
    if(moving)info.animate([{opacity:.35,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:210});
@@ -16633,7 +16917,7 @@ function openThree(input,origin,first){
   }
   if($('#triCompare'))$('#triCompare').onclick=()=>{
    const {slots,active}=model.read();
-   comparisons.open(slots,slots.find(f=>f.id===active));
+   comparisons.open(slots,slots.find(f=>f.id===active),{change:f=>model.select(f.id)});
   };
   $('#triShare').onclick=()=>shareThree(model.read());
   if(canUndo)$('#triUndo').onclick=()=>{
@@ -16731,7 +17015,12 @@ function goResults(matches,context,fromLibrary=false,origin=null,initial=0,repla
    top.querySelector('.swipe-cue')?.remove();
    const button=document.createElement('button');
    button.type='button';button.className='view-three';button.innerHTML=icon('frames')+t('对比','Compare');
-   button.onclick=()=>openThree(matches,origin,matches[n]);
+   button.onclick=()=>{
+     if(rowReturn&&n<3)comparisons.open(matches.slice(0,3),matches[n],{
+       deck:f=>openThree(matches,{...origin,fromRows:true},f),change:f=>{n=matches.indexOf(f)}
+     });
+     else openThree(matches,origin,matches[n]);
+   };
    const index=top.querySelector('.micro');
    index.innerHTML='<span class="rank-name">'+t('今晚推荐','YOUR PICK')+'</span>'+(n+1)+' / '+matches.length;
    top.append(button);

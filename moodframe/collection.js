@@ -10464,73 +10464,126 @@ window.MF.tones=[["#4bc8f2","#c7c754"],["#4bc8f2","#c78d54"],["#4b9ff2","#c7aa54
    editing=true;redraw();
    $('#libinfo').scrollIntoView({block:'start',behavior:moving()?'smooth':'instant'});
   }
-  function open(slots,first=slots[0]){
+   // The lineup is supplied by the caller. Never rerank a set the user just saw.
+ function open(slots,first=slots[0],context={}){
    if(slots.length<2||slots.length>3)return;
-   let active=first.id,expanded=false;
-   // Capture geometry before the dialog replaces its content. Later renders
-   // (language changes or Back) must not replay the entrance.
-   const source=dialog.open?panel:$('#archive');
-   const starts=moving()?slots.map(f=>source?.querySelector('[data-pick="'+f.id+'"] .tri-picture, [data-unpick="'+f.id+'"]')?.getBoundingClientRect()):[];
-
+   const locate=id=>slots.findIndex(f=>f.id===id);
+   let active=first.id,both=false;
+   const narrow=()=>matchMedia('(max-width:670px)').matches;
+   const animate=()=>moving()&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
    function view(){
-    const {spread,rows}=summary(slots,saved,watched);
-    const primary=rows.find(row=>row.f.id===active).f;
-    const label=t('并排对比','Side by side');
-    const time=spread?t('最短和最长相差 '+spread+' 分钟',spread+' min between shortest and longest'):t('片长相同','Same runtime');
-    const cards=rows.map(({f,delta,progress,seen,saved:liked})=>{
-     const ribbon=seen?t('已看','Seen'):liked?t('想看','Saved'):'';
-     return '<button class="match-card" data-choice="'+f.id+'" aria-pressed="'+(active===f.id)+'">'+
-       '<span class="match-image">'+cover(f,true)+'<small '+(ribbon?'':'hidden')+'>'+ribbon+'</small>'+'<i>'+icon('check')+'</i></span>'+
-       '<strong>'+html(I.title(f))+'</strong><span class="match-meta">'+f.year+' · '+html(I.word(f.region))+'</span>'+
-       '<span class="match-time">'+I.mins(f.mins)+'</span><span class="match-track"><i style="width:'+progress+'%"></i></span>'+
-       '<span class="match-end tri-end" data-runtime="'+f.mins+'">'+finishTime(f.mins)+'</span>'+
-       (spread?'<span class="delta'+(delta?'':' fastest')+'">'+(delta?'+'+I.mins(delta):t('最短','Shortest'))+'</span>':'')+
-       '<span class="match-mood">'+html(I.tags(f).slice(0,2).join(' · '))+'</span></button>';
-    }).join('');
-    const alert=t('剧情与观影提示','Story & content notes');
-    const description=rows.map(({f})=>'<div><p>'+html(I.synopsis(f))+'</p><small>'+html(I.warning(f))+'</small></div>').join('');
-    show('side',heading(label,'SCREEN TEST')+'<section class="match-body" style="--count:'+slots.length+'" data-literal>'+
-     '<div class="match-head"><span>'+time+'</span><button id="matchShare">'+icon('share')+t('分享','Share')+'</button></div>'+
-     '<div class="match-grid">'+cards+'</div>'+
-     '<details class="match-more" '+(expanded?'open':'')+'><summary>'+alert+'</summary><div class="match-grid">'+description+'</div></details>'+
-     '<div class="match-foot"><span id="match-title" aria-live="polite"></span><div><button id="matchSave" class="heart" data-save="'+active+'"></button>'+
-     '<button id="matchDetail" class="outline">'+t('详情','Details')+'</button>'+
-     '<button id="matchTicket" data-action="ticket" class="primary" data-id="'+active+'">'+icon('ticket')+t('就看它','Pick this')+'</button></div></div></section>',true);
-    const buttons=Array.from(panel.querySelectorAll('[data-choice]'));
-    for(const [i,b] of buttons.entries()){
-     mf.lightFilm(b,slots[i].id);
-     const from=starts[i],image=b.querySelector('.match-image');
-     if(from?.width&&from.bottom>0&&from.top<innerHeight&&image.animate){
-      const to=image.getBoundingClientRect();
-      const x=from.left+from.width/2-to.left-to.width/2,y=from.top+from.height/2-to.top-to.height/2;
-      if(to.width)image.animate([
-       {transform:'translate('+x+'px,'+y+'px) scale('+Math.min(1.65,from.width/to.width)+')',opacity:.3},
-       {opacity:1,offset:.58},{transform:'none',opacity:1}
-      ],{duration:475,delay:44*i,easing:'cubic-bezier(.17,.8,.24,1)',fill:'backwards'});
-     }
-     b.onclick=()=>{select(slots[i]);sound.cue('focus')};
-     b.onkeydown=e=>{
-      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-      e.preventDefault();
-      const next=buttons[(i+buttons.length+(e.key==='ArrowRight'?1:-1))%buttons.length];
-      next.focus();next.click();
+     const {rows}=summary(slots,saved,watched);
+     const card=({f,progress,saved:liked,seen})=>{
+       const ribbon=seen?t('已看','Seen'):liked?t('想看','Saved'):'';
+       return '<button type="button" class="match-card" data-choice="'+f.id+'" aria-pressed="'+(active===f.id)+'">'+
+        '<span class="match-image">'+cover(f,true)+'<small '+(ribbon?'':'hidden')+'>'+ribbon+'</small><i>'+icon('check')+'</i></span>'+
+        '<strong>'+html(I.title(f))+'</strong>'+
+        '<span class="match-time">'+I.mins(f.mins)+'</span>'+
+        '<span class="match-track"><i style="width:'+progress+'%"></i></span>'+
+        '<span class="match-end tri-end" data-runtime="'+f.mins+'">'+finishTime(f.mins)+'</span>'+
+        '<span class="diffTime"></span></button>';
      };
-    }
-    function select(f){
-     active=f.id;mf.lightFilm(panel,active);
-     buttons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.choice===active));
-     $('#match-title').textContent=t('已选《'+f.title+'》','Your pick · '+f.en);
-     $('#matchTicket').dataset.id=active;
-     $('#matchSave').dataset.save=active;
-     updateSaved();
-    }
-    starts.length=0;select(primary);
-    $('.match-more').ontoggle=e=>{expanded=e.currentTarget.open};
-    $('#matchShare').onclick=()=>shareThree({slots,active});
-    $('#matchDetail').onclick=()=>goResults(slots,()=>t('并排对比','Side by side'),false,{compared:true,onFilm:f=>{active=f.id}},slots.findIndex(f=>f.id===active));
+     const headingText=t('今晚，选哪部？','Which one tonight?');
+     show('side',heading(headingText,'MOODFRAME')+
+       '<section class="match-body decision" style="--count:'+slots.length+'" data-literal>'+
+       '<div class="match-head"><button class="lineupMode" type="button" aria-controls="lineupNotes"></button>'+
+       (context.deck?'<button id="refineSet" type="button">'+icon('frames')+t('筛选与换片','Refine picks')+'</button>':'')+
+       '<button id="matchShare" type="button">'+icon('share')+t('分享','Share')+'</button></div>'+
+       '<div class="match-grid" aria-label="'+t('选择一部电影','Choose a film')+'">'+rows.map(card).join('')+'</div>'+
+       '<div id="lineupNotes" aria-live="polite" aria-atomic="true"></div>'+
+       '<div class="match-foot"><span class="choiceCaption" aria-live="polite"></span><div><button id="matchSave" class="heart" data-save="'+active+'"></button>'+
+       '<button id="matchDetail" class="outline">'+t('看详情','Details')+'</button>'+
+       '<button id="matchTicket" data-action="ticket" class="primary" data-id="'+active+'">'+icon('ticket')+t('就看它','Pick this')+'</button></div></div></section>',true);
+     const btns=[...panel.querySelectorAll('.match-card')];
+     const area=$('#lineupNotes'),mode=$('.lineupMode'),body=$('.decision');
+     function renderNotes(direction=0){
+       const f=slots[locate(active)];
+       mode.setAttribute('aria-pressed',both);
+       mode.textContent=both?t('回到海报','Posters'):t('看全部剧情','All stories');
+       area.classList.toggle('allStories',both);
+       body.classList.toggle('isList',both);
+       const story=film=>'<div class="storyText"><h3>'+html(I.title(film))+'</h3>'+
+         '<div class="storyMeta">'+html((both?[I.mins(film.mins),I.word(film.region)]:[film.year,I.word(film.region)]).concat(I.tags(film).slice(0,2)).join(' · '))+'</div>'+
+         '<p>'+html(I.synopsis(film))+'</p><small>'+html(I.warning(film))+'</small></div>';
+       area.innerHTML=both?slots.map(film=>'<button class="compareStory" type="button" aria-pressed="'+(active===film.id)+'" data-story="'+film.id+'">'+'<span class="tinyPrint">'+cover(film,true)+'</span>'+story(film)+'</button>').join(''):story(f);
+       area.querySelectorAll('[data-story]').forEach(b=>b.onclick=()=>select(+b.dataset.story));
+       if(animate()&&!both&&direction)area.animate([
+         {transform:'translateX('+direction*14+'px)',opacity:.25},{transform:'none',opacity:1}
+       ],{duration:270,easing:'cubic-bezier(.2,.75,.24,1)'});
+     }
+     function select(id){
+       const prior=active;
+       active=id;
+       mf.lightFilm(panel,id);
+       const film=slots[locate(active)];
+       btns.forEach((b,i)=>{
+         const f=slots[i],current=f.id===active,diff=f.mins-film.mins;
+         b.setAttribute('aria-pressed',current);
+         const delta=b.querySelector('.diffTime');
+         delta.dataset.sign=current?'base':diff<0?'less':'more';
+         delta.textContent=current?t('已选','Selected'):diff===0?t('同样长','Same length'):
+           t((diff<0?'短 ':'长 ')+Math.abs(diff)+' 分钟',Math.abs(diff)+' min '+(diff<0?'less':'more'));
+       });
+       if(both&&area.childElementCount===slots.length){
+         area.querySelectorAll('[data-story]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.story===id));
+       }else renderNotes(Math.sign(locate(id)-locate(prior)));
+       $('.choiceCaption').textContent=t('已选《'+film.title+'》','Selected · '+I.title(film));
+       $('#matchTicket').dataset.id=id;
+       $('#matchTicket').setAttribute('aria-label',t('就看《'+film.title+'》','Pick '+I.title(film)));
+       $('#matchSave').dataset.save=id;
+       updateSaved();
+       context.change?.(film);
+       if(id!==prior)sound.cue('focus');
+     }
+     btns.forEach((b,i)=>{
+       mf.lightFilm(b,slots[i].id);
+       b.onclick=()=>select(slots[i].id);
+       b.onkeydown=e=>{
+         if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+         e.preventDefault();
+         const dest=e.key==='Home'?0:e.key==='End'?btns.length-1:(i+(e.key==='ArrowRight'?1:-1)+btns.length)%btns.length;
+         btns[dest].focus({preventScroll:true});select(slots[dest].id)
+       }
+     });
+     mode.onclick=()=>{
+       both=!both;renderNotes();dialog.scrollTop=0;
+       if(animate()){
+         const target=both?area:$('.match-grid');
+         target.animate([{opacity:.25,transform:'translateY(7px)'},{opacity:1,transform:'none'}],
+          {duration:300,easing:'cubic-bezier(.2,.78,.24,1)'});
+       }
+     };
+     $('#matchShare').onclick=()=>shareThree({slots,active});
+     if(context.deck)$('#refineSet').onclick=()=>context.deck(slots[locate(active)]);
+     $('#matchDetail').onclick=()=>goResults(slots,()=>t('并排对比','Side by side'),false,
+       {compared:true,onFilm:f=>{active=f.id;context.change?.(f)}},locate(active));
+     select(active);
+
+     // Leave vertical scrolling, pinch zoom and interactive controls to the browser.
+     let start,ignore=0;
+     body.addEventListener('pointerdown',e=>{
+       start=null;
+       if(both||e.pointerType==='mouse'||!e.isPrimary||!narrow()||e.target.closest('.match-head,.match-foot,.compareStory'))return;
+       ignore=0;start={x:e.clientX,y:e.clientY,id:e.pointerId};
+     });
+     body.addEventListener('pointercancel',()=>{start=null});
+     body.addEventListener('pointerup',e=>{
+       if(!start||e.pointerId!==start.id)return;
+       const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;
+       const i=locate(active),next=mf.shortlist.slide(i,slots.length,dx,dy);
+       if(i===next)return;
+       ignore=performance.now()+340;
+       select(slots[next].id)
+     });
+     body.addEventListener('click',e=>{
+       if(e.detail&&performance.now()<ignore&&e.target.closest('.match-grid')){
+         e.stopImmediatePropagation();e.preventDefault()
+       }
+     },true);
    }
    go(view);
-  }
+ }
+
   return {redraw,enable,open,intercept};
  };
 })();
@@ -11417,7 +11470,9 @@ function suggestions(){
  if(specified&&list.length>=2&&!form){
   const compare=document.createElement('button');compare.type='button';
   compare.className='view-three';compare.innerHTML=icon('frames')+t('对比候选','Compare');
-  compare.onclick=()=>{if(query.value.trim()===text)openThree(list,{query:q,text});else suggestions()};
+  compare.onclick=()=>{if(query.value.trim()!==text){suggestions();return}
+    rememberRows(compare);dismissMatches();
+    comparisons.open(found,found[0],{deck:f=>openThree(list,{query:q,text,fromRows:true},f)})};
   understood.append(compare);understood.hidden=false;
  }
  matchesBar.scrollLeft=0;matchesBar.hidden=!found.length;$('#quick').hidden=!!found.length||!understood.hidden;
@@ -11564,7 +11619,7 @@ function chooseEndTime(items,held,previous,ceiling,apply){
  go(render);
 }
 function openThree(input,origin,first){
- dismissMatches();
+ rememberRows();dismissMatches();
  const shared=!!origin.shared;
  let plan=null;
  const excludeSeen=()=>origin.library?origin.unseen:!shared&&(origin.fromSaved||prefs.hideWatched);
@@ -11576,7 +11631,7 @@ function openThree(input,origin,first){
   const old=slots.find(f=>f.id===active&&limited.includes(f));
   model=window.MF.shortlist.create(limited,old,keep);
  }
- let model=window.MF.shortlist.create(input,first,[],shared),limit=0;
+ let model=window.MF.shortlist.create(input,first,[],shared||origin.fromRows),limit=0;
  const timed=shared?[]:[90,120].filter(n=>input.some(f=>f.mins>n)&&input.filter(f=>f.mins<=n).length>=2);
  function budget(slots,held){
   if(shared)return '';
@@ -11642,7 +11697,7 @@ function openThree(input,origin,first){
    updateSaved();updateFinishTimes();
    $('#triOpen').onclick=()=>{
     const box=$('.tri-select[aria-pressed=true] .tri-picture').getBoundingClientRect();
-    goResults(slots,label,false,{...origin,compared:true},slots.indexOf(f));
+    goResults(slots,label,false,{...origin,compared:true,onFilm:f=>model.select(f.id)},slots.indexOf(f));
     projection.enlarge(box)
    };
    if(moving)info.animate([{opacity:.35,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:210});
@@ -11685,7 +11740,7 @@ function openThree(input,origin,first){
   }
   if($('#triCompare'))$('#triCompare').onclick=()=>{
    const {slots,active}=model.read();
-   comparisons.open(slots,slots.find(f=>f.id===active));
+   comparisons.open(slots,slots.find(f=>f.id===active),{change:f=>model.select(f.id)});
   };
   $('#triShare').onclick=()=>shareThree(model.read());
   if(canUndo)$('#triUndo').onclick=()=>{
@@ -11783,7 +11838,12 @@ function goResults(matches,context,fromLibrary=false,origin=null,initial=0,repla
    top.querySelector('.swipe-cue')?.remove();
    const button=document.createElement('button');
    button.type='button';button.className='view-three';button.innerHTML=icon('frames')+t('对比','Compare');
-   button.onclick=()=>openThree(matches,origin,matches[n]);
+   button.onclick=()=>{
+     if(rowReturn&&n<3)comparisons.open(matches.slice(0,3),matches[n],{
+       deck:f=>openThree(matches,{...origin,fromRows:true},f),change:f=>{n=matches.indexOf(f)}
+     });
+     else openThree(matches,origin,matches[n]);
+   };
    const index=top.querySelector('.micro');
    index.innerHTML='<span class="rank-name">'+t('今晚推荐','YOUR PICK')+'</span>'+(n+1)+' / '+matches.length;
    top.append(button);
