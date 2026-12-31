@@ -4871,3 +4871,95 @@ body:has(#modal[open] .take) #notice{inset:calc(64px + env(safe-area-inset-top))
   #library.index-mode .tile .movie strong{align-self:end}
  }
 }
+
+/* The second line is reserved for compare mode and explicit phone actions. */
+#archive #libinfo{
+ display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;
+ align-items:center;column-gap:clamp(6px,1vw,16px);row-gap:4px;
+ padding:5px 0;white-space:nowrap;min-width:0;scroll-margin-block-start:0
+}
+#libinfo #toFilters{grid-column:1;grid-row:1;display:inline-flex;background:none;border:none;
+ color:var(--ash);padding:0 4px;min-height:40px;align-items:center;justify-content:center}
+#libinfo #toFilters:hover,#libinfo #toFilters.hasFilters{color:#ffbd91}
+#libinfo #libCount{grid-column:2;grid-row:1;display:block}
+#libinfo #applied:not([hidden]){display:flex;align-items:center;gap:10px;grid-column:3;grid-row:1;min-width:0}
+#conditions{min-width:0;display:flex;overflow-x:auto;gap:10px;scrollbar-width:none;overscroll-behavior-inline:contain}
+#conditions::-webkit-scrollbar{display:none}
+#conditions button,#libinfo #tuneAll,#libinfo #resetLib{
+ flex:none;display:inline-flex;min-height:40px;padding:0 3px;gap:5px;align-items:center;font-size:inherit;color:#e7d6c1
+}
+#libinfo #tuneAll[hidden]{display:none}
+#conditions button span{max-width:clamp(110px,18vw,240px);overflow:hidden;text-overflow:ellipsis}
+#conditions button svg{color:#fbb58a;width:14px;height:14px}
+#libinfo #resetLib,#libinfo #tuneAll{color:#ffb989}
+#libinfo #resetLib:hover,#conditions button:hover{color:#fff}
+#archive #libinfo .compare-mode{grid-column:4;grid-row:1;min-height:38px}
+#archive #libinfo #jump:not([hidden]){grid-column:5;grid-row:1;display:flex;align-items:center;gap:0;margin:0}
+#libinfo #jump button{padding:0;display:grid;place-items:center;width:40px;min-height:42px;color:#ffcdab}
+#libinfo #jump button:disabled{opacity:.28;cursor:default}
+#libinfo #jump button:hover:not(:disabled){color:white}
+#libinfo #jump svg{width:18px;height:18px}
+#pageBack svg{transform:rotate(180deg)}
+#libinfo #jump select{min-height:42px;text-align:center;text-align-last:center;padding:0 17px 0 2px;font-size:inherit}
+#archive #libinfo .compare-bar{grid-column:1/-1;min-width:0;white-space:normal}
+#libinfo .compare-open{white-space:nowrap}
+#archive #library .shelfEmpty{
+ width:100%;min-width:0;justify-self:center;align-self:center;text-align:center;
+ padding:clamp(22px,5vh,68px) 0;gap:6px;grid-template-columns:minmax(0,1fr)
+}
+#library .shelfEmpty strong{color:var(--paper);font:normal clamp(19px,2vw,26px)/1.42 var(--song);text-wrap:balance}
+#library .shelfEmpty p{font-size:.9rem;margin:4px 0 14px;text-wrap:balance}
+#library .shelfEmpty button{display:flex;align-items:center;gap:10px;min-height:45px;color:#ffc598;font-size:.9rem}
+#library .shelfEmpty button[data-drop]{width:min(100%,380px);border-top:1px solid var(--stroke);color:var(--paper);padding:8px 4px;text-align:left}
+#library .shelfEmpty button span{overflow-wrap:anywhere;min-width:0}
+#library .shelfEmpty button b{margin-left:auto;white-space:nowrap;color:#ffc598;font-weight:500}
+#library .shelfEmpty button svg{width:16px;height:16px;flex:none;color:#ffc598}
+@media(max-width:820px){
+ #archive #libinfo{padding:3px 0;column-gap:6px;font-size:13px}
+ #archive #libinfo #applied:not([hidden]){grid-row:2;grid-column:1/-1;border-top:1px solid var(--stroke);gap:8px}
+ #libinfo #conditions{gap:8px;flex:1}
+ #conditions button span{max-width:min(40vw,180px)}
+ #archive #libinfo #toFilters{min-width:38px;padding:0;gap:4px}
+ #archive #libinfo #filterName:empty{display:none}
+ #archive #libinfo .compare-mode{padding:4px 8px;gap:4px}
+ #archive #libinfo #jump button{width:36px}
+ #archive #libinfo #jump select{width:66px}
+}
+@media(max-width:500px){
+ #archive #libinfo .compare-mode [data-icon]{display:none}
+ #archive #libinfo{column-gap:3px}
+}
+@media(max-width:380px){
+ #archive #libinfo{font-size:12px;column-gap:2px}
+ #archive #libinfo #jump button{width:32px}
+ #archive #libinfo #jump select{width:60px;padding-right:14px;background-position:right center}
+ #archive #libinfo .compare-mode{padding-inline:6px;font-size:12px}
+ #archive #libinfo #libCount:lang(en){font-size:0}
+ #archive #libinfo #libCount:lang(en)::before{content:attr(data-count);font-size:12px}
+ #libinfo .compare-bar .compare-open{font-size:12px;padding-inline:7px}
+ #libinfo .compare-bar{gap:7px;font-size:12px}
+ #libinfo .compare-slots{gap:6px}
+}
+@media(max-width:310px){
+ #archive #libinfo #libCount{display:none}
+}
+@media(prefers-reduced-motion:no-preference) and (max-width:820px){
+ body:not(.still) #applied:not([hidden]){animation:shelfOpen .22s ease-out both}
+}
+@keyframes shelfOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+#archive #libinfo.nearControls #toFilters:not(.hasFilters):not(:focus){display:none}
+#archive #libinfo.nearControls #toFilters:not(.hasFilters):not(:focus)+#libCount{grid-column:1/3}
+@media(min-width:821px){
+ #archive #libinfo.nearControls #toFilters:not(:focus){display:none}
+ #archive #libinfo.nearControls #toFilters:not(:focus)+#libCount{grid-column:1/3}
+}
+@media(max-width:820px){
+ #archive #libinfo #toFilters.hasFilters{gap:3px;padding-right:3px}
+ #archive #libinfo .hasFilters #filterName{
+  display:grid;place-items:center;min-width:16px;height:16px;font:600 11px/1 system-ui;
+  border-radius:50%;color:#251812;background:#ffbf94
+ }
+ #archive #libinfo #conditions{flex-wrap:wrap;gap:0 9px;max-height:80px;overflow:auto}
+ #archive #libinfo #tuneAll,#archive #libinfo #resetLib{align-self:flex-start}
+}

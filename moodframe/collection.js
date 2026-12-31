@@ -11201,7 +11201,7 @@ function archive(keep=false){
  fields.forEach(k=>{
   const el=$('#'+k);opts[k]=el.value;el.classList.toggle('on',el.selectedIndex!==0)
  });
- pool=select(ordered,opts,watched).filter(f=>window.MF.sources.matches(f,opts.platform));
+ pool=shelfPool(opts);
  $('#platformHint').hidden=!opts.platform;
  $('#fresh').setAttribute('aria-pressed',fresh);
  $$('#genres button').forEach(b=>{
@@ -11210,31 +11210,26 @@ function archive(keep=false){
  });
  $$('.program').forEach(b=>b.setAttribute('aria-pressed',b.dataset.value===program));
  const theme=programs.find(p=>p.id===program);
- $('#removeProgram').hidden=!theme;
- if(theme)$('#removeProgram').innerHTML=html(programName(theme))+icon('x');
+ drawConditions(opts,theme);
  const picks=$('#poolPicks');picks.disabled=!pool.length;
  picks.innerHTML=icon('frames')+(pool.length===1?t('看详情','Details'):pool.length===2?t('对比两部','See both'):t('帮我挑三部','Pick three'))+icon('next');
  picks.title=t('只从当前筛选结果中选择','Only from your current results');
- const filtered=!!(fresh||genre||program||opts.query||opts.region||opts.length||opts.age||opts.hide||opts.platform);
  $('#arrivals').hidden=!!opts.query;
- $('#filterName').textContent=opts.region?W(opts.region):t('筛选','Filters');
- $('#libCount').textContent=t(filtered?'找到 '+pool.length+' 部影片':'全部 '+films.length+' 部影片',filtered?I.count(pool.length):'All '+I.count(films.length));
  const total=[fresh,opts.hide,...fields.map(k=>$('#'+k).selectedIndex>0)].filter(Boolean).length;
  $('#extraTotal').hidden=!total;$('#extraTotal').textContent=total||'';
- $('#resetLib').hidden=!filtered&&opts.order==='featured';
  $('#surprise').disabled=!pool.length;
  const pages=Math.ceil(pool.length/batch);
  $('#jump').hidden=pages<2;
- $('#pageNumber').innerHTML=Array.from({length:pages},(_,i)=>'<option value="'+i+'">'+t('第 ','Page ')+(i+1)+' / '+pages+t(' 页','')+'</option>').join('');
- renderPage(page);
+ $('#pageNumber').innerHTML=Array.from({length:pages},(_,i)=>'<option value="'+i+'">'+(i+1)+' / '+pages+'</option>').join('');
+ renderPage(page);if(!pool.length)suggestFilters(opts);
 }
 function renderPage(index,scroll=false){
  const pages=Math.ceil(pool.length/batch);
  page=Math.max(0,Math.min(index,pages-1));
- $('#pageNumber').value=page;
+ $('#pageNumber').value=page;prevFilmPage.disabled=page===0;nextFilmPage.disabled=page+1>=pages;
  const start=page*batch;
  $('#library').innerHTML=pool.length?pool.slice(start,start+batch).map(shelfTile).join(''):'<div class="empty">没有符合这些条件的电影。'+act('clearSearch','清空筛选')+'</div>';
- projection.tiles($('#library'));comparisons.redraw();
+ if(!shelfAnchor)projection.tiles($('#library'));comparisons.redraw();
  $('#libraryEnd').innerHTML=pages>1?
   act('prevPage','上一页','outline',page===0?'disabled':'')+
   '<small aria-live="polite">'+(page+1)+' / '+pages+'</small>'+
@@ -11242,7 +11237,7 @@ function renderPage(index,scroll=false){
   pool.length>12?act('toShelf','回到筛选'):'';
  I.paint($('#libraryEnd'));if(!pool.length)I.paint($('#library'));updateSaved();
  if(scroll){
-   $('#libinfo').scrollIntoView({block:'start'});
+   startShelf();
    $('#library .movie')?.focus({preventScroll:true})
  }
 }
@@ -11259,15 +11254,173 @@ function shuffle(list){
  }
  return copy;
 }
-$('#resetLib').onclick=resetLib;
-$('#removeProgram').onclick=()=>{program='';archive()};
 $('#surprise').onclick=()=>{if(pool.length){sound.cue('cut');goResults(shuffle(pool),programName(programs.find(p=>p.id===program))||'从当前片库抽取',true)}};
 for(const k of [...fields,'hide'])$('#'+k).onchange=()=>archive();
+// Keep the page header in one line. On smaller screens the filter count
+// discloses a second line only on request.
+const narrowShelf=matchMedia('(max-width: 820px)');
+const barFilters=$('#toFilters'), applied=$('#applied'), info=$('#libinfo');
+const prevFilmPage=$('#pageBack'),nextFilmPage=$('#pageForward');
+let showApplied=false,conditions=[];
+prevFilmPage.innerHTML=nextFilmPage.innerHTML=icon('next');
+function syncControls(){
+ const n=conditions.length, compact=narrowShelf.matches;
+ applied.hidden=!n||(compact&&!showApplied);
+ $('#tuneAll').hidden=!compact;
+ $('#filterName').textContent=compact?(n||''):t('筛选','Filters');
+ barFilters.classList.toggle('hasFilters',!!n);
+ if(n&&compact){
+  barFilters.removeAttribute('data-action');
+  barFilters.setAttribute('aria-expanded',!applied.hidden);
+  barFilters.setAttribute('aria-controls','applied');
+  label(barFilters,t('已选 '+n+' 项，展开或收起筛选条件',n+' active filters, show or hide'));
+ }else{
+  barFilters.dataset.action='toShelf';
+  barFilters.removeAttribute('aria-expanded');
+  barFilters.removeAttribute('aria-controls');
+  label(barFilters,t('调整筛选条件','Edit filters'));
+ }
+ $('#libCount').dataset.count=pool.length;
+ $('#libCount').textContent=compact?t(pool.length+' 部',I.count(pool.length)):t((n?'找到 ':'全部 ')+pool.length+' 部影片',(n?'':'All ')+I.count(pool.length));
+}
+barFilters.onclick=()=>{
+ if(narrowShelf.matches&&conditions.length){showApplied=!showApplied;syncControls()}
+};
+narrowShelf.addEventListener('change',syncControls);
+info.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&narrowShelf.matches&&!applied.hidden){showApplied=false;syncControls();barFilters.focus({preventScroll:true})}
+});
+function drawConditions(opts,theme){
+ conditions=[];
+ const add=(key,name)=>conditions.push({key,name});
+ if(opts.query)add('query',t('「'+opts.query+'」','“'+opts.query+'”'));
+ if(theme)add('program',programName(theme));
+ if(genre)add('genre',W(genre));
+ for(const k of fields){
+  const el=$('#'+k);
+  if(el.selectedIndex>0)add(k,el.selectedOptions[0].textContent)
+ }
+ if(fresh)add('fresh',t('只看新增','New arrivals'));
+ if(opts.hide)add('hide',t('隐藏看过的','Unwatched'));
+ if(!conditions.length)showApplied=false;
+ $('#conditions').innerHTML=conditions.map(({key,name})=>
+  '<button type="button" data-drop="'+key+'" aria-label="'+html(t('移除 ','Remove ')+name)+'" title="'+html(name)+'"><span>'+html(name)+'</span>'+icon('x')+'</button>'
+ ).join('');
+ $('#tuneAll').textContent=t('编辑','Edit');
+ $('#resetLib').textContent=t('清空','Clear all');
+ label($('#resetLib'),t('清空筛选和排序','Clear all filters and sorting'));
+ label(prevFilmPage,t('上一页','Previous page'));
+ label(nextFilmPage,t('下一页','Next page'));
+ $('#pageNumber').setAttribute('aria-label',t('跳到片库页','Jump to page'));
+ syncControls();
+}
+function removeCondition(key){
+ if(key==='query')lookup.value='';
+ else if(key==='program')program='';
+ else if(key==='genre')genre='';
+ else if(key==='fresh')fresh=false;
+ else if(key==='hide')$('#hide').checked=false;
+ else if(fields.includes(key))$('#'+key).selectedIndex=0;
+ else return;
+ archive();
+}
+function startShelf(){
+ // The sticky bar's painted position differs from its in-flow position.
+ const top=$('#library').getBoundingClientRect().top;
+ const gap=parseFloat(getComputedStyle(info).marginBottom);
+ window.scrollBy({top:top-info.offsetHeight-gap,behavior:'instant'});
+}
+function adjustShelf(e){
+ const btn=e.target.closest('button[data-drop],#resetLib');
+ if(!btn)return;
+ const fromEmpty=btn.closest('.shelfEmpty');
+ const index=conditions.findIndex(c=>c.key===btn.dataset.drop);
+ if(btn.id==='resetLib')resetLib();else removeCondition(btn.dataset.drop);
+ startShelf();
+ const next=(!fromEmpty&&!applied.hidden&&$('#conditions').children[Math.max(index-1,0)])||barFilters;
+ next.focus({preventScroll:true});
+}
+applied.addEventListener('click',adjustShelf);
+$('#library').addEventListener('click',adjustShelf);
+function stepShelf(step){
+ const index=page+step;
+ if(index<0||index*batch>=pool.length)return;
+ renderPage(index);startShelf();
+ const btn=step>0?nextFilmPage:prevFilmPage;
+ (btn.disabled?$('#pageNumber'):btn).focus({preventScroll:true});
+}
+prevFilmPage.onclick=()=>stepShelf(-1);
+nextFilmPage.onclick=()=>stepShelf(1);
+// Only offer changes which actually produce results. Reuse the same
+// search and platform rules as archive(), including the watched set.
+function shelfPool(opts,list=ordered){
+ return select(list,opts,watched).filter(f=>window.MF.sources.matches(f,opts.platform));
+}
+function suggestFilters(opts){
+ const box=$('#library .empty');
+ if(!box)return;
+ box.classList.add('shelfEmpty');
+ box.setAttribute('data-literal','');
+ const matches=opts.query?select(ordered,{query:opts.query},watched):ordered;
+ const choices=[];
+ for(const {key,name} of conditions){
+  if(key==='order')continue;
+  const n=shelfPool({...opts,query:'',[key]:''},key==='query'?ordered:matches).length;
+  if(n)choices.push({key,name,n});
+ }
+ const heading=t('没有同时符合这些条件的电影','No films match all these filters');
+ box.innerHTML='<strong>'+heading+'</strong><p>'+
+  (choices.length?t('去掉一项，保留其他偏好','Remove one filter and keep the rest'):t('换个关键词，或放宽几项条件。','Try a different search or relax a few filters.'))+'</p>'+
+  choices.slice(0,3).map(({key,name,n})=>'<button type="button" data-drop="'+key+'"><span>'+html(t('去掉 ','Remove ')+name)+'</span><b>'+t(n+' 部',I.count(n))+'</b>'+icon('next')+'</button>').join('')+
+  (opts.query?'<button type="button" class="revise">'+t('修改搜索','Edit search')+'</button>':'')+
+  (!choices.length?'<button type="button" data-action="toShelf">'+t('调整筛选','Edit filters')+'</button>':'');
+ const revise=box.querySelector('.revise');
+ if(revise)revise.onclick=()=>{lookup.focus({preventScroll:true});lookup.select();lookup.scrollIntoView({block:'center'})};
+}
+
+// The original toolbar is immediately above this one. Only duplicate its
+// shortcut once it scrolls out of reach, unless it discloses active filters.
 if('IntersectionObserver' in window){
  new IntersectionObserver(([entry])=>{
-  $('#toFilters').hidden=entry.isIntersecting;
- }).observe($('#extraFilters'));
+  info.classList.toggle('nearControls',entry.intersectionRatio>.55);
+ },{threshold:[0,.55,1]}).observe(extra);
 }
+
+// A watched film may drop out of the list, or a language change may
+// reflow the entire page while the detail sheet is open.
+let shelfAnchor;
+function filmTop(item){
+ // Ignore the transient drift of the entry animation.
+ const transform=getComputedStyle(item).transform;
+ const shift=transform!=='none'&&window.DOMMatrixReadOnly?new DOMMatrixReadOnly(transform).m42:0;
+ return item.getBoundingClientRect().top-shift;
+}
+function rememberFilm(btn){
+ const item=btn.closest('#library .tile');
+ if(!item||dialog.open)return;
+ const items=$$('#library .movie');
+ shelfAnchor={id:btn.dataset.id,index:items.indexOf(btn),top:filmTop(item)};
+}
+function restoreShelf(){
+ if(!shelfAnchor)return;
+ const {id,index,top}=shelfAnchor;
+ shelfAnchor=null;
+ const items=$$('#library .movie');
+ const target=items.find(el=>el.dataset.id===id)||items[Math.min(index,items.length-1)];
+ if(!target){startShelf();barFilters.focus({preventScroll:true});return}
+ const item=target.closest('.tile'),r=item.getBoundingClientRect();
+ const y=Math.max(info.offsetHeight+6,Math.min(top,innerHeight-Math.min(130,r.height)));
+ const align=()=>{
+  if(!item.isConnected||dialog.open||document.activeElement!==target)return;
+  const delta=filmTop(item)-y;
+  if(Math.abs(delta)>1)window.scrollBy({top:delta,behavior:'instant'});
+ };
+ target.focus({preventScroll:true});
+ align();
+ // Chrome can adjust scroll anchoring once the previous list is detached.
+ requestAnimationFrame(align);
+}
+
 lookup.oninput=()=>archive();rebuildLibrary();archive();
 let historyStack=[],currentPage, listTab='saved', ticketInfo;
 const blank={max:'',goal:'',noHeavy:false,noRomance:false,hideWatched:false};
@@ -11297,7 +11450,7 @@ dialog.onclose=()=>{
  // A close event is queued. A newly opened dialog already owns the panel.
  if(dialog.open)return;
  if(/^#(?:film=\d{1,3}$|picks=|plan=)/.test(location.hash))try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
- panorama.unmount();sound.quietForPreview(false);document.documentElement.classList.remove('modal-open');historyStack=[];currentPage=null;panel.innerHTML='';panel.dataset.page='';if(dirty)archive(true)};
+ panorama.unmount();sound.quietForPreview(false);document.documentElement.classList.remove('modal-open');historyStack=[];currentPage=null;panel.innerHTML='';panel.dataset.page='';if(dirty)archive(true);restoreShelf()};
 dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});
 
 const goals={heal:'被治愈',laugh:'笑一笑',escape:'去远方',think:'动动脑',cry:'哭一场',inspire:'找回动力'};
@@ -12142,7 +12295,7 @@ document.addEventListener('click',e=>{
   case 'close':dialog.close();break;
   case 'back':back();break;
   case 'detail':{
-   if(comparisons.intercept(b,f.id))break;
+   if(comparisons.intercept(b,f.id))break;rememberFilm(b);
    const film=b.closest('#listBody')?taste.find(t=>t.id===f.id)||f:f;
    const anchor=b.querySelector('.cover');
    const box=anchor?.getBoundingClientRect();
